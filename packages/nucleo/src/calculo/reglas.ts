@@ -230,3 +230,10 @@ export function validarEnConjunto(nueva: ReglaCalculo, existentes: ReglaCalculo[
 }
 
 export { ATRIBUTOS_EMP }
+
+/** La regla sin su número de versión: lo que se manda a guardar (el número lo asigna el servicio). */
+export function sinVersion(r: ReglaCalculo): Omit<ReglaCalculo, 'version'> {
+  const copia: Partial<ReglaCalculo> = { ...r }
+  delete copia.version
+  return copia as Omit<ReglaCalculo, 'version'>
+}

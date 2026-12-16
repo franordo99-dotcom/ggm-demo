@@ -1,7 +1,7 @@
 // calculo/: parser, evaluador, motor, traza, histórico e importar_resultado (→ M6).
 export { parsear, dependencias, aTexto, FUNCIONES_PERMITIDAS, ESPACIOS_PERMITIDOS, ATRIBUTOS_EMP, AGREGACIONES, type Nodo, type ErrorSintaxis, type ResultadoParseo } from './parser'
 export { D, evaluar, redondear, decimalATexto, ErrorEvaluacion, type Dec, type Resolutor, type Resuelto } from './evaluador'
-export { validarRegla, validarEnConjunto, reglasVigentes, ordenarReglas, dependenciasDeRegla, type CatalogoValidacion, type ErrorRegla } from './reglas'
+export { validarRegla, validarEnConjunto, reglasVigentes, ordenarReglas, sinVersion, dependenciasDeRegla, type CatalogoValidacion, type ErrorRegla } from './reglas'
 export { REGLAS_GGM } from './reglas-ggm'
 export { calcularCorrida, hashDeEntradas, politicaDe, type EntradaCorrida, type SalidaCorrida } from './motor'
 export { detectarConflictos, planificarAplicacion, claveConflicto, type PlanAplicacion } from './conflictos'
@@ -13,4 +13,5 @@ export {
   previsualizarControl, reemplazarPeriodo, grabarHistorico, quitarHistorico, guardarPoliticaHistoria,
   type PuertosCalculo, type PrevisualizacionControl,
 } from './servicio'
+export { describirFuente, describirTraza, expresionConValores } from './traza-texto'
 export type * from './tipos'

@@ -7,7 +7,7 @@ import { relojFijo } from '../../packages/nucleo/src/puertos'
 import { escribirTablas } from '../../packages/nucleo/src/destinos/comun/xlsx-io'
 import {
   aplicarBorrador, calcularBorrador, calculadoraEjemplo, cargarNovedadAMano, decidirConflicto, descartarBorrador, grabarHistorico, guardarPoliticaHistoria,
-  guardarReglaNueva, importarResultadoExcel, previsualizarControl, quitarHistorico, coberturaHistorico, type PuertosCalculo, type ReglaCalculo,
+  guardarReglaNueva, importarResultadoExcel, previsualizarControl, quitarHistorico, coberturaHistorico, sinVersion, type PuertosCalculo,
 } from '../../packages/nucleo/src/calculo'
 
 const fx = generarGgmReferencia()
@@ -33,11 +33,6 @@ const borrador = async (p: PuertosCalculo) => {
   const r = await calcularBorrador(p, { companyId: C, periodo: P, usuario })
   assert.ok(r.ok)
   return r.corrida
-}
-const sinVer = (r: ReglaCalculo): Omit<ReglaCalculo, 'version'> => {
-  const copia: Partial<ReglaCalculo> = { ...r }
-  delete copia.version
-  return copia as Omit<ReglaCalculo, 'version'>
 }
 const novedadesDe = async (repo: ReturnType<typeof nuevo>['repo'], emp: string, concepto: string) =>
   (await repo.novedadesDelPeriodo(C, P)).find((n) => n.employeeId === emp && n.concepto === concepto)
@@ -178,11 +173,11 @@ test('bloqueos: no se aplica la corrida entera, pero se puede aplicar solo lo ca
 test('reglas: una con expresión peligrosa no se guarda; una válida entra como versión nueva y cambia los importes', async () => {
   const { repo, p } = nuevo()
   const base = (await repo.reglas(C)).find((r) => r.clave === 'HE50_IMPORTE')!
-  const sinVersion = sinVer(base)
-  const mala = await guardarReglaNueva(p, { companyId: C, usuario, regla: { ...sinVersion, expresion: 'eval("1")' } })
+  const sinV = sinVersion(base)
+  const mala = await guardarReglaNueva(p, { companyId: C, usuario, regla: { ...sinV, expresion: 'eval("1")' } })
   assert.ok(!mala.ok && mala.errores[0].campo === 'expresion' && /no está permitida/.test(mala.errores[0].mensaje))
   assert.equal((await repo.reglas(C)).filter((r) => r.clave === 'HE50_IMPORTE').length, 1, 'no se guardó nada')
-  const buena = await guardarReglaNueva(p, { companyId: C, usuario, regla: { ...sinVersion, expresion: 'emp.remuneracion / 200 * 2 * nov.HE_50' } })
+  const buena = await guardarReglaNueva(p, { companyId: C, usuario, regla: { ...sinV, expresion: 'emp.remuneracion / 200 * 2 * nov.HE_50' } })
   assert.ok(buena.ok && buena.regla.version === 2)
   const c = await borrador(p)
   assert.ok(c.trazas.filter((t) => t.regla === 'HE50_IMPORTE').every((t) => t.version === 2))
@@ -194,9 +189,9 @@ test('reglas: una con expresión peligrosa no se guarda; una válida entra como 
 test('importar_resultado de punta a punta: regla nueva, Excel de la calculadora, corrida con traza por archivo, fila y celda', async () => {
   const { repo, p } = nuevo()
   const tarde = (await repo.reglas(C)).find((r) => r.clave === 'LLEGADAS_TARDE')!
-  const sinVersion = sinVer(tarde)
+  const sinV = sinVersion(tarde)
   // La fórmula deja de escribir DESC_TARDE y lo pasa a escribir el Excel del estudio.
-  assert.ok((await guardarReglaNueva(p, { companyId: C, usuario, regla: { ...sinVersion, activa: false } })).ok)
+  assert.ok((await guardarReglaNueva(p, { companyId: C, usuario, regla: { ...sinV, activa: false } })).ok)
   const imp = await guardarReglaNueva(p, {
     companyId: C, usuario,
     regla: { clave: 'DESC_TARDE_ESTUDIO', tipo: 'importar_resultado', vigenteDesde: P, activa: true, conceptoSalida: 'DESC_TARDE', condicion: null, expresion: '', redondeo: { decimales: 2, modo: 'half_up' }, importar: { hoja: null, encabezadoLegajo: 'Legajo', encabezadoValor: 'Descuento tarde' } },
