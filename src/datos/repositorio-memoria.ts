@@ -3,8 +3,11 @@
 // (localStorage en el navegador, un Map en los tests). Si el almacén falla, el demo sigue en memoria.
 import type {
   AltaPendiente, AtributoEmpleado, BaseEmpleadoPeriodo, CambioNovedad, Empleado, EmisionRegistrada, FilaNovedadCanonica,
-  RepoCalculo, RepoConfig, RepoEmisiones, RepoNomina, RepoNovedades, Reloj, ResultadoGuardado,
+  RepoCalculo, RepoConfig, RepoEmisiones, RepoNomina, RepoNovedades, RepoPlanilla, Reloj, ResultadoGuardado,
 } from '../../packages/nucleo/src/puertos'
+import type { MapeoConcepto } from '../../packages/nucleo/src/destinos/tipos'
+import type { EstadoPlanilla, EventoPlanilla } from '../../packages/nucleo/src/casa/planilla/tipos'
+import { aplicarEstadoPlanilla } from '../../packages/nucleo/src/casa/planilla/estado'
 import type { FixtureGgm } from '../../packages/nucleo/src/destinos/__fixtures__/ggm-referencia/generar'
 
 export interface Almacen {
@@ -17,13 +20,15 @@ interface EstadoPersistido {
   novedades: Record<string, FilaNovedadCanonica[]> // clave: companyId|periodo
   versiones: Record<string, number>
   emisiones: EmisionRegistrada[]
+  /** Lo que cambió una planilla importada (D3). Ausente = rige el fixture (estados guardados antes de D3). */
+  planilla?: { mapeos: MapeoConcepto[]; empleados: Empleado[]; atributos: AtributoEmpleado[]; eventos: EventoPlanilla[] }
 }
 
 const CLAVE_ESTADO = 'repositorio'
 const clavePeriodo = (companyId: string, periodo: string) => `${companyId}|${periodo}`
 const copiar = <T>(x: T): T => structuredClone(x)
 
-export interface RepositorioDemo extends RepoConfig, RepoNovedades, RepoNomina, RepoEmisiones, RepoCalculo {
+export interface RepositorioDemo extends RepoConfig, RepoNovedades, RepoNomina, RepoEmisiones, RepoCalculo, RepoPlanilla {
   readonly fixture: FixtureGgm
   /** Se pudo escribir la última vez en el almacén (false = el navegador lo bloquea; el demo sigue en memoria). */
   readonly persistente: boolean
@@ -72,7 +77,7 @@ export function crearRepositorio(fixture: FixtureGgm, reloj: Reloj, almacen: Alm
     async empresa() { return copiar(fixture.empresa) },
     async sucursales() { return copiar(fixture.sucursales) },
     async conceptos() { return copiar(fixture.conceptos) },
-    async mapeos() { return copiar(fixture.mapeos) },
+    async mapeos() { return copiar(estado.planilla?.mapeos ?? fixture.mapeos) },
     async liquidaciones(_c, periodo) { return copiar(fixture.liquidaciones.filter((l) => l.periodo === periodo)) },
     async asignaciones(_c, periodo) {
       const ids = new Set(fixture.liquidaciones.filter((l) => l.periodo === periodo).map((l) => l.id))
@@ -111,8 +116,8 @@ export function crearRepositorio(fixture: FixtureGgm, reloj: Reloj, almacen: Alm
     },
 
     // RepoNomina
-    async empleados(): Promise<Empleado[]> { return copiar(fixture.empleados) },
-    async atributos(): Promise<AtributoEmpleado[]> { return copiar(fixture.atributos) },
+    async empleados(): Promise<Empleado[]> { return copiar(estado.planilla?.empleados ?? fixture.empleados) },
+    async atributos(): Promise<AtributoEmpleado[]> { return copiar(estado.planilla?.atributos ?? fixture.atributos) },
     async altasPendientes(): Promise<AltaPendiente[]> { return [] }, // D4
 
     // RepoEmisiones
@@ -130,6 +135,14 @@ export function crearRepositorio(fixture: FixtureGgm, reloj: Reloj, almacen: Alm
       guardarEstado()
       return copiar(nueva)
     },
+
+    // RepoPlanilla
+    async aplicarPlanilla(_c: string, nuevo: EstadoPlanilla, evento: EventoPlanilla) {
+      const { empleados, atributos } = aplicarEstadoPlanilla(nuevo, estado.planilla?.empleados ?? fixture.empleados)
+      estado = { ...estado, planilla: { mapeos: copiar(nuevo.mapeos), empleados, atributos, eventos: [...(estado.planilla?.eventos ?? []), copiar(evento)] } }
+      guardarEstado()
+    },
+    async eventosPlanilla() { return copiar(estado.planilla?.eventos ?? []) },
 
     // RepoCalculo
     async tablasValores() { return copiar(fixture.tablasValores) },

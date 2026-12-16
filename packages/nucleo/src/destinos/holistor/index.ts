@@ -41,3 +41,6 @@ export const destinoHolistor: DestinoSueldos = {
 }
 
 export { validarEsquema }
+
+export { columnasPlantilla, construirPlantillaCarga, empleadosDePlantilla, generarPlantillaCarga, nombrePlantillaCarga, ENCABEZADOS_FIJOS, HOJA_NOVEDADES, HOJA_COLUMNAS } from './plantilla-carga'
+export type { ContextoPlantillaCarga, OpcionesPlantillaCarga } from './plantilla-carga'

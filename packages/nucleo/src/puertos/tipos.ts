@@ -1,6 +1,7 @@
 // Tipos de dominio que cruzan los puertos (DEMO_SPEC §2.2). En estudio360 los puertos se
 // implementan con Supabase (M4–M8); en el boceto, con el repositorio en memoria de src/datos/.
 import type { MapeoConcepto, UnidadEmision } from '../destinos/tipos'
+import type { EstadoPlanilla, EventoPlanilla } from '../casa/planilla/tipos'
 
 export interface Casa {
   id: string
@@ -150,4 +151,10 @@ export interface RepoEmisiones {
 export interface RepoCalculo {
   tablasValores(): Promise<TablaValor[]>
   bases(companyId: string): Promise<BaseEmpleadoPeriodo[]>
+}
+
+export interface RepoPlanilla {
+  /** Guarda el estado que dejó una importación confirmada (mapeos, legajos de Holistor, atributos) y su evento. */
+  aplicarPlanilla(companyId: string, estado: EstadoPlanilla, evento: EventoPlanilla): Promise<void>
+  eventosPlanilla(companyId: string): Promise<EventoPlanilla[]>
 }

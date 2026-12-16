@@ -105,3 +105,26 @@ test('las lecturas devuelven copias: mutarlas no cambia el repositorio', async (
   emps[0].apellidoNombre = 'XXX'
   assert.notEqual((await repo.empleados(fx.empresa.id))[0].apellidoNombre, 'XXX')
 })
+
+test('aplicarPlanilla cambia mapeos, legajos y atributos que leen los puertos, deja el evento y reiniciar vuelve al fixture', async () => {
+  const almacen = almacenEnMemoria()
+  const repo = crearRepositorio(fx, reloj, almacen)
+  const mapeos = (await repo.mapeos(fx.empresa.id)).map((m) => (m.concepto === 'COMISION' ? { ...m, codigoHolistor: '007001' } : m))
+  const emps = await repo.empleados(fx.empresa.id)
+  const estado = {
+    mapeos,
+    legajos: emps.map((e, i) => ({ legajoInterno: e.legajoInterno, legajoHolistor: i === 0 ? '5001' : e.legajoDestino })),
+    atributos: (await repo.atributos(fx.empresa.id)).map((a) => ({ legajoInterno: emps.find((e) => e.id === a.employeeId)!.legajoInterno, clave: a.clave, valor: a.valor, vigenteDesde: a.vigenteDesde })),
+  }
+  const evento = { usuario: 'u', sha256: 'ab', instante: '2026-12-16T12:00:00.000Z', archivo: 'a.xlsx', resumen: { altas: 0, cambios: 2, iguales: 0 } }
+  await repo.aplicarPlanilla(fx.empresa.id, estado, evento)
+  assert.equal((await repo.mapeos(fx.empresa.id)).find((m) => m.concepto === 'COMISION')!.codigoHolistor, '007001')
+  assert.equal((await repo.empleados(fx.empresa.id))[0].legajoDestino, '5001')
+  assert.deepEqual(await repo.eventosPlanilla(fx.empresa.id), [evento])
+  // sobrevive a "recargar": un repositorio nuevo sobre el mismo almacén
+  const otro = crearRepositorio(fx, reloj, almacen)
+  assert.equal((await otro.empleados(fx.empresa.id))[0].legajoDestino, '5001')
+  assert.equal(otro.reiniciar(), true)
+  assert.equal((await otro.mapeos(fx.empresa.id)).find((m) => m.concepto === 'COMISION')!.codigoHolistor, '007000')
+  assert.deepEqual(await otro.eventosPlanilla(fx.empresa.id), [])
+})

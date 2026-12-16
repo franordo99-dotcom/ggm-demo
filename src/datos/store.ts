@@ -8,7 +8,8 @@ const almacenLocal: Almacen = { leer, guardar, reiniciarTodo }
 
 export const fixture = generarGgmReferencia()
 // El reloj real vive acá, en la app: el núcleo solo recibe el puerto.
-export const repo = crearRepositorio(fixture, { ahora: () => new Date() }, almacenLocal)
+export const reloj = { ahora: () => new Date() }
+export const repo = crearRepositorio(fixture, reloj, almacenLocal)
 
 let revision = 0
 repo.suscribir(() => {

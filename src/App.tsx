@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Ban, Check, ChevronRight, RotateCcw, Sparkles } from 'lucide-react'
 import logo from './assets/logo-estudio360-mark.png'
-import { RUTAS, buscarRuta, estaLista, type RutaDemo } from './rutas'
+import { RUTAS, buscarRuta, estaLista, estaParcial, type RutaDemo } from './rutas'
 import { hrefDe, useRuta } from './router'
 import { guardar, leer } from './datos/persistencia'
 import { repo } from './datos/store'
 import { Datos } from './pantallas/Datos'
 import { Holistor } from './pantallas/Holistor'
+import { Plantilla } from './pantallas/Plantilla'
+import { Configuracion } from './pantallas/Configuracion'
 import { cn } from './lib-utils'
 import { Button } from './components/ui/button'
 import { Badge } from './components/ui/badge'
@@ -104,7 +106,7 @@ export function App() {
             </div>
           )}
           {actual ? (
-            actual.ruta === '/' ? <Inicio visitadas={visitadas} /> : actual.ruta === '/datos' ? <Datos /> : actual.ruta === '/holistor' ? <Holistor /> : <PantallaVacia r={actual} />
+            actual.ruta === '/' ? <Inicio visitadas={visitadas} /> : actual.ruta === '/datos' ? <Datos /> : actual.ruta === '/holistor' ? <Holistor /> : actual.ruta === '/plantilla' ? <Plantilla /> : actual.ruta === '/configuracion' && estaParcial(actual) ? <Configuracion /> : <PantallaVacia r={actual} />
           ) : (
             <Card>
               <CardHeader>
@@ -119,7 +121,7 @@ export function App() {
       </div>
 
       <footer className="mx-auto max-w-7xl px-4 pb-8 text-[11px] text-slate-500 sm:px-6 lg:px-8">
-        Boceto D2 · destino Holistor · todo corre en este navegador, sin servicios externos.
+        Boceto D3 · plantilla y mapeos · todo corre en este navegador, sin servicios externos.
       </footer>
     </div>
   )
@@ -150,7 +152,7 @@ function Inicio({ visitadas }: { visitadas: string[] }) {
                     <span className="block text-sm font-medium text-slate-800">{r.titulo}</span>
                     <span className="block truncate text-xs text-slate-500">{r.descripcion}</span>
                   </span>
-                  {estaLista(r) ? <Badge variant="verde">Listo</Badge> : <Badge variant="ambar">Llega en {r.etapa}</Badge>}
+                  {estaLista(r) ? <Badge variant="verde">Listo</Badge> : estaParcial(r) ? <Badge variant="ambar">Parcial · completa en {r.etapa}</Badge> : <Badge variant="ambar">Llega en {r.etapa}</Badge>}
                   <ChevronRight className="size-4 text-slate-300 group-hover:text-slate-500" />
                 </a>
               </li>

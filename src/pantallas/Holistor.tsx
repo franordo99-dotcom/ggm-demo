@@ -77,25 +77,29 @@ export function Holistor() {
   const [caso, setCaso] = useState<Caso>('ninguno')
   const [mapeo4, setMapeo4] = useState(true)
   const [novedades, setNovedades] = useState(fixture.novedades)
+  // Mapeos y legajos vigentes: pueden haber cambiado con una planilla importada en /configuracion (D3).
+  const [vista, setVista] = useState({ mapeos: fixture.mapeos, empleados: fixture.empleados })
   const esquemaNombrado: EsquemaNombrado = ESQUEMAS_SEMILLA[idxEsquema]
   const esEscritorio = esquemaNombrado.nombre === 'HOLISTOR_WIN_TXT38'
 
   useEffect(() => {
     let vivo = true
     void repo.novedadesDelPeriodo(fixture.empresa.id, fixture.periodo).then((n) => { if (vivo) setNovedades(n) })
+    void Promise.all([repo.mapeos(fixture.empresa.id), repo.empleados(fixture.empresa.id)]).then(([mapeos, empleados]) => { if (vivo) setVista({ mapeos, empleados }) })
     return () => { vivo = false }
   }, [rev])
 
   const res = useMemo(() => {
-    const loteBase = armarLoteReferencia(fixture, { sucursales: sucursal ? [sucursal] : [] }, novedades)
-    const mapeosBase = esEscritorio && mapeo4 ? mapeosDe4Digitos(fixture.mapeos) : fixture.mapeos
+    const fx = { ...fixture, mapeos: vista.mapeos, empleados: vista.empleados }
+    const loteBase = armarLoteReferencia(fx, { sucursales: sucursal ? [sucursal] : [] }, novedades)
+    const mapeosBase = esEscritorio && mapeo4 ? mapeosDe4Digitos(fx.mapeos) : fx.mapeos
     const c = aplicarCaso(caso, loteBase, mapeosBase, esquemaNombrado)
-    return calcular(c.lote, configReferencia(fixture, c.esquema, c.mapeos))
-  }, [novedades, sucursal, caso, esEscritorio, mapeo4, esquemaNombrado])
+    return calcular(c.lote, configReferencia(fx, c.esquema, c.mapeos))
+  }, [novedades, vista, sucursal, caso, esEscritorio, mapeo4, esquemaNombrado])
 
   const bloqueantes = res.hallazgos.filter((h) => h.severidad === 'bloqueante')
   const avisos = res.hallazgos.filter((h) => h.severidad === 'aviso')
-  const legajoDe = (id?: string) => (id ? fixture.empleados.find((e) => e.id === id)?.legajoDestino ?? id : null)
+  const legajoDe = (id?: string) => (id ? vista.empleados.find((e) => e.id === id)?.legajoDestino ?? id : null)
   const nota = CASOS.find((c) => c.id === caso)!.nota
 
   return (
