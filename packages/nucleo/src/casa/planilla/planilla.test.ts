@@ -226,3 +226,18 @@ test('el evento deja usuario, sha256 del archivo y la hora del reloj inyectado',
 test('el archivo exportado es determinista (mismo sha256)', () => {
   assert.equal(sha256Hex(planillaABytes(exportada)), sha256Hex(planillaABytes(exportarPlanilla({ empresaCuit: fx.empresa.cuit, conceptos: fx.conceptos, estado: actual }))))
 })
+
+test('CUIL numérico en un valor, hoja opcional faltante con aviso y legajo interno numérico con pista', () => {
+  const e0 = fx.empleados[0]
+  const conCuil = rechazo(importarPlanilla(archivo((h) => {
+    h.atributos.filas.push([fx.empresa.cuit, e0.legajoInterno, 'convenio', 20123456786, '2027-03'])
+  }), ctx))
+  assert.ok(conCuil.some((x) => x.codigo === 'DATOS_PERSONALES' && x.hoja === 'atributos'))
+
+  const sinLegajos = escribirTablas(exportada.hojas.filter((h) => h.nombre !== 'legajos').map((h) => ({ nombre: h.nombre, tabla: h.tabla })))
+  const r = ok(importarPlanilla(sinLegajos, ctx))
+  assert.ok(r.avisos.some((a) => a.includes('legajos')))
+
+  const numerico = rechazo(importarPlanilla(archivo((h) => { h.legajos.filas[0][1] = Number(e0.legajoInterno) }), ctx))
+  assert.ok(numerico.some((x) => x.codigo === 'LEGAJO_DESCONOCIDO' && x.mensaje.includes('formateá la columna como texto')))
+})

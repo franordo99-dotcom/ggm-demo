@@ -32,6 +32,8 @@ const ENCABEZADO_PERSONAL = /(^|_)(cuil|dni|documento|nombre|apellido|apellidos|
 const ENCABEZADO_PERMITIDO = new Set(['nombre_canonico'])
 const CUIL_EN_TEXTO = /\b\d{2}-?\d{8}-?\d\b/
 
+// Excel convierte "0001" en 1 al reescribir la celda: si vino un número, se avisa por qué no coincide.
+const PISTA_TEXTO = (c: Celda) => (typeof c === 'number' ? ' Vino como número: formateá la columna como texto para no perder los ceros a la izquierda.' : '')
 const RE_PERIODO = /^\d{4}-(0[1-9]|1[0-2])$/
 const RE_CODIGO = /^\d{6}$/
 const CAMPOS_DESTINO = ['cantidad', 'importe', 'porcentaje'] as const
@@ -71,7 +73,7 @@ function leerHoja(
     })
     // CUIL escrito en cualquier celda (salvo la de la empresa, que es un CUIT)
     for (const [h, c] of Object.entries(v)) {
-      if (h !== 'empresa_cuit' && typeof c === 'string' && CUIL_EN_TEXTO.test(c)) {
+      if (h !== 'empresa_cuit' && c !== null && CUIL_EN_TEXTO.test(String(c))) {
         errores.push({ hoja, fila: i + 2, codigo: 'DATOS_PERSONALES', mensaje: `La columna "${h}" trae algo con forma de CUIL: la planilla no lleva datos personales.` })
       }
     }
@@ -227,7 +229,7 @@ function procesarLegajos(filas: FilaLeida[], ctx: ContextoImportar, errores: Err
     const interno = texto(v.legajo_interno)
     let fallo = cuit === 'error'
     const err = (codigo: string, mensaje: string) => { errores.push({ hoja: HOJA_LEGAJOS, fila: n, codigo, mensaje }); fallo = true }
-    if (!conocidos.has(interno)) err('LEGAJO_DESCONOCIDO', `El legajo interno "${interno}" no existe (las altas se hacen en Altas pendientes).`)
+    if (!conocidos.has(interno)) err('LEGAJO_DESCONOCIDO', `El legajo interno "${interno}" no existe (las altas se hacen en Altas pendientes).${PISTA_TEXTO(v.legajo_interno ?? null)}`)
     if (vistos.has(interno)) err('DUPLICADO_CLAVE', `El legajo interno ${interno} aparece dos veces (también en la fila ${vistos.get(interno)}).`)
     else vistos.set(interno, n)
     const crudo = v.legajo_holistor ?? null
@@ -265,7 +267,7 @@ function procesarAtributos(filas: FilaLeida[], ctx: ContextoImportar, errores: E
     const interno = texto(v.legajo_interno)
     let fallo = cuit === 'error'
     const err = (codigo: string, mensaje: string) => { errores.push({ hoja: HOJA_ATRIBUTOS, fila: n, codigo, mensaje }); fallo = true }
-    if (!conocidos.has(interno)) err('LEGAJO_DESCONOCIDO', `El legajo interno "${interno}" no existe.`)
+    if (!conocidos.has(interno)) err('LEGAJO_DESCONOCIDO', `El legajo interno "${interno}" no existe.${PISTA_TEXTO(v.legajo_interno ?? null)}`)
     const clave = texto(v.clave).toLowerCase()
     if (!(CLAVES_ATRIBUTO as readonly string[]).includes(clave)) err('CLAVE_INVALIDA', `clave "${texto(v.clave)}" no es válida (${CLAVES_ATRIBUTO.join(', ')}).`)
     const desde = texto(v.vigente_desde)
@@ -324,8 +326,10 @@ export function importarPlanilla(bytes: Uint8Array, ctx: ContextoImportar): Resu
 
   const filasC = leerHoja(hojaATabla(hc), HOJA_CONCEPTOS, ENCABEZADOS_CONCEPTOS, errores, avisos)
   const hl = hoja(HOJA_LEGAJOS)
+  if (!hl) avisos.push('Falta la hoja legajos: no se cambia nada de legajos.')
   const filasL = hl ? leerHoja(hojaATabla(hl), HOJA_LEGAJOS, ENCABEZADOS_LEGAJOS, errores, avisos) : []
   const ha = hoja(HOJA_ATRIBUTOS)
+  if (!ha) avisos.push('Falta la hoja atributos: no se cambia nada de atributos.')
   const filasA = ha ? leerHoja(hojaATabla(ha), HOJA_ATRIBUTOS, ENCABEZADOS_ATRIBUTOS, errores, avisos) : []
 
   const nuevos = filasC ? leerConceptos(filasC, ctx, errores, avisos) : []
