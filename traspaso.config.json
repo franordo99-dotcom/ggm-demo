@@ -1,0 +1,17 @@
+{
+  "raiz": "packages/nucleo/src",
+  "modulos": {
+    "tipos": ["destinos/tipos.ts"],
+    "puertos": ["puertos"],
+    "fixtures": ["destinos/__fixtures__/ggm-referencia"],
+    "destinos": ["destinos/comun", "destinos/holistor"],
+    "casa": ["casa"],
+    "emision": ["emision"],
+    "calculo": ["calculo"],
+    "nomina": ["nomina"],
+    "lectores": ["lectores"],
+    "comparador": ["comparador"]
+  },
+  "dependencias_permitidas": ["xlsx", "decimal.js"],
+  "reservados": ["casa/resolver.ts", "casa/tipos.ts", "emision/exportar-periodo.ts", "destinos/registry.ts", "destinos/sueldosnet/**"]
+}
