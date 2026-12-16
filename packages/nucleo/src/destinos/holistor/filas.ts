@@ -20,6 +20,8 @@ export interface PerfilEsquema {
   tipo: EsquemaDestino['tipo']
   legajo: { largo: number; relleno: string | null }
   concepto: { largo: number; relleno: string }
+  /** xlsx con Legajo o Conc como celda numérica: solo admiten dígitos. */
+  legajoNumerico: boolean
   valores: Partial<Record<CampoValor, PerfilValor>>
 }
 
@@ -39,6 +41,7 @@ export function perfilDe(esquema: EsquemaDestino): PerfilEsquema {
       tipo: 'xlsx',
       legajo: { largo: leg.largo ?? LIMITES_CAMPO.legajo, relleno: leg.largo !== undefined ? (leg.relleno ?? ' ') : null },
       concepto: { largo: con.largo ?? LIMITES_CAMPO.concepto, relleno: con.relleno ?? '0' },
+      legajoNumerico: leg.celda === 'numero',
       valores,
     }
   }
@@ -51,7 +54,7 @@ export function perfilDe(esquema: EsquemaDestino): PerfilEsquema {
     const x = campo(c)
     if (x) valores[c] = { decimales: decimalesImplicitos(x), digitos: x.largo, obligatorio: x.obligatorio }
   }
-  return { tipo: 'ancho_fijo', legajo: { largo: leg.largo, relleno: leg.relleno }, concepto: { largo: con.largo, relleno: con.relleno }, valores }
+  return { tipo: 'ancho_fijo', legajo: { largo: leg.largo, relleno: leg.relleno }, concepto: { largo: con.largo, relleno: con.relleno }, legajoNumerico: false, valores }
 }
 
 /** `normalizarLegajo` (§3.3): recorta espacios y, si el esquema lo pide, completa a su largo. Sin padding a 5. */
@@ -145,6 +148,10 @@ export function construirFilas(lote: LoteCanonico, cfg: ConfigDestinoResuelta): 
     }
     if (legajoTexto.length > perfil.legajo.largo) {
       hallazgos.push(bloq('DESBORDE', `El legajo ${legajoTexto} supera los ${perfil.legajo.largo} caracteres del esquema.`, { employeeId: emp.employeeId }))
+      continue
+    }
+    if (perfil.legajoNumerico && !/^\d+$/.test(legajoTexto)) {
+      hallazgos.push(bloq('CARACTER_INVALIDO', `El legajo "${legajoTexto}" no es numérico y el esquema escribe el Legajo como número.`, { employeeId: emp.employeeId }))
       continue
     }
     if (esquema.tipo === 'ancho_fijo' && ![...legajoTexto].every(CARACTER_ARCHIVO_OK)) {

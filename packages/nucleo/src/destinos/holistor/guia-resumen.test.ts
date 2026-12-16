@@ -75,3 +75,10 @@ test('vocabularioProhibido: lo propio de Holistor, para el test simétrico de lo
   assert.ok(re.test('código 002000 de Holistor') && !re.test('1234567') && !re.test('12345'))
   assert.ok(MAPEOS_EJEMPLO.every((m) => !m.codigoHolistor || re.test(m.codigoHolistor)))
 })
+
+test('guía con esquema inválido: ErrorGeneracion con los hallazgos, no TypeError', async () => {
+  const { ErrorGeneracion } = await import('./generar')
+  const malo = structuredClone(HOLISTOR_WEB_TXT40_V1)
+  if (malo.tipo === 'ancho_fijo') malo.definicion.campos = malo.definicion.campos.filter((c) => c.campo !== 'legajo')
+  assert.throws(() => destinoHolistor.guiaConfiguracion!(config(malo)), ErrorGeneracion)
+})

@@ -71,3 +71,11 @@ test('versión y tipo desconocido', () => {
   assert.match(mensajes({ ...HOLISTOR_WEB_XLSX_V1, version: 0 }), /versión/)
   assert.match(mensajes({ tipo: 'csv', version: 1, definicion: {} } as unknown as EsquemaDestino), /desconocido/)
 })
+
+test('entradas que no son objetos (jsonb mal formado) dan bloqueante, no TypeError', () => {
+  for (const basura of [null, 1, 'x']) {
+    assert.match(mensajes(xlsx((d) => { (d.columnas as unknown[]).push(basura) })), /no es una definición de columna/)
+    assert.match(mensajes(fijo((d) => { (d.campos as unknown[]).push(basura) })), /no es una definición de campo/)
+  }
+  assert.match(mensajes(fijo((d) => { d.campos = [null as never] })), /campo obligatorio "legajo"/)
+})

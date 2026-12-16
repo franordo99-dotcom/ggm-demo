@@ -152,3 +152,21 @@ test('el mapeo de la empresa pisa al de la casa por concepto', () => {
     assert.equal(new TextDecoder().decode(h.bytes).slice(8, 14), '002500')
   }
 })
+
+test('Legajo como celda numérica: un legajo con letras es bloqueante (no se escribe una celda corrupta)', async () => {
+  const { generarHolistor, ErrorGeneracion } = await import('./generar')
+  const num = structuredClone(HOLISTOR_WEB_XLSX_V1)
+  if (num.tipo === 'xlsx') num.definicion.columnas[0].celda = 'numero'
+  const l = lote([item('e123', 'HE_50', 1)], { empleados: [{ employeeId: 'e123', legajoDestino: 'A12', sucursal: '01' }] })
+  assert.deepEqual(codigos(validarHolistor(l, config(num))), ['CARACTER_INVALIDO'])
+  assert.throws(() => generarHolistor(l, config(num)), ErrorGeneracion)
+  assert.deepEqual(validarHolistor(lote([item('e123', 'HE_50', 1)]), config(num)), []) // con dígitos, bien
+})
+
+test('un valor 0 con concepto mapeado se emite como 0,00; sin mapeo no bloquea ni se emite', async () => {
+  const { generarHolistor } = await import('./generar')
+  const { leerXlsx } = await import('../comun/xlsx-io')
+  const [hoja] = leerXlsx(generarHolistor(lote([item('e123', 'HE_50', 0), item('e123', 'BONO_X', 0)]), config(HOLISTOR_WEB_XLSX_V1)).bytes)
+  assert.equal(hoja.celdas.length, 2)
+  assert.deepEqual([hoja.celdas[1][1]?.valor, hoja.celdas[1][3]?.valor], ['002000', 0])
+})

@@ -42,6 +42,10 @@ Nota de seguridad: 0.18.5 tiene avisos conocidos (prototype pollution y ReDoS al
 12. **Hallazgos extra** respecto de la lista de §3.3, todos bloqueantes: `CAMPO_SIN_COLUMNA`, `MAPEO_INVALIDO`, `VALOR_INVALIDO`, `EMPLEADO_FUERA_DEL_LOTE`, `CARACTER_INVALIDO`, `CAMPO_OBLIGATORIO_VACIO`. Cada uno evita escribir un archivo que Holistor leería mal sin avisar.
 13. **`resumenControl`** devuelve las hojas que se pueden armar con (lote, config, trazas): Control, Cálculos, Totales, Hallazgos. **Diferencias** y **Metadatos** necesitan la emisión anterior y el usuario/fecha: las agrega `emision/` en D6.
 
+14. **Legajo numérico:** si un esquema escribe el Legajo como celda numérica, un legajo con letras es bloqueante (`CARACTER_INVALIDO`); no se escribe una celda corrupta.
+15. **`traducirClavePersistida`** valida el patrón de clave canónica (`^[A-Z][A-Z0-9_]*$`), no que exista en un catálogo: hasta D3 el destino no tiene catálogo contra el cual validar.
+16. **Sin normalizar todavía** (D3): el CUIT del mapeo se compara literal con el de la empresa (`30-…` ≠ `30…`).
+
 ## Qué falta (otras etapas)
 
 - Alta pendiente sin resolver (D4), conflicto entre cálculo y carga manual (D5), aviso de conceptos que desaparecen (D6): necesitan datos que `LoteCanonico` todavía no trae.

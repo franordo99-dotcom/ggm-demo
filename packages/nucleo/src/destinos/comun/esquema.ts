@@ -38,6 +38,7 @@ function erroresXlsx(def: DefXlsx | undefined): string[] {
   const encabezados = new Set<string>()
   for (const [i, c] of def.columnas.entries()) {
     const nombre = `Columna ${i + 1}`
+    if (c === null || typeof c !== 'object') { e.push(`${nombre}: no es una definición de columna.`); continue }
     if (!CAMPOS.includes(c.campo)) { e.push(`${nombre}: campo desconocido "${String(c.campo)}".`); continue }
     if (campos.has(c.campo)) e.push(`${nombre}: el campo "${c.campo}" está repetido.`)
     campos.add(c.campo)
@@ -74,7 +75,8 @@ function erroresAnchoFijo(def: DefAnchoFijo | undefined): string[] {
 
   const vistos = new Set<string>()
   const validos: Array<{ campo: CampoDestino; desde: number; hasta: number }> = []
-  for (const c of def.campos) {
+  for (const [i, c] of def.campos.entries()) {
+    if (c === null || typeof c !== 'object') { e.push(`Campo ${i + 1}: no es una definición de campo.`); continue }
     if (!CAMPOS.includes(c.campo)) { e.push(`Campo desconocido "${String(c.campo)}".`); continue }
     if (vistos.has(c.campo)) e.push(`El campo "${c.campo}" está repetido.`)
     vistos.add(c.campo)
@@ -95,12 +97,12 @@ function erroresAnchoFijo(def: DefAnchoFijo | undefined): string[] {
     if (ordenados[i].desde <= ordenados[i - 1].hasta) e.push(`Los campos "${ordenados[i - 1].campo}" y "${ordenados[i].campo}" se solapan.`)
   }
   for (const obligatorio of ['legajo', 'concepto'] as const) {
-    const c = def.campos.find((x) => x.campo === obligatorio)
+    const c = def.campos.find((x) => x && x.campo === obligatorio)
     if (!c) e.push(`Falta el campo obligatorio "${obligatorio}".`)
     else if (c.obligatorio !== true) e.push(`El campo "${obligatorio}" tiene que ser obligatorio.`)
   }
   if (def.concepto_largo !== undefined) {
-    const c = def.campos.find((x) => x.campo === 'concepto')
+    const c = def.campos.find((x) => x && x.campo === 'concepto')
     if (c && c.largo !== def.concepto_largo) e.push(`"concepto_largo" (${def.concepto_largo}) no coincide con el largo del campo concepto (${c.largo}).`)
   }
   return e

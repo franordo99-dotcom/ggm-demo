@@ -4,13 +4,16 @@ import type { ArchivoGenerado, ConfigDestinoResuelta } from '../tipos'
 import type { TablaPlana } from '../comun/tabla'
 import { sha256Hex } from '../comun/sha256'
 import { escribirTablas } from '../comun/xlsx-io'
-import { MIME_XLSX } from './generar'
+import { validarEsquema } from '../comun/esquema'
+import { ErrorGeneracion, MIME_XLSX } from './generar'
 import { ajustarCodigo, perfilDe } from './filas'
 import { mapeosPorConcepto } from './mapeos'
 
 export function tablasGuia(cfg: ConfigDestinoResuelta): Array<{ nombre: string; tabla: TablaPlana }> {
   const e = cfg.esquema
   if (!e || e.tipo !== 'ancho_fijo') throw new Error('La guía de configuración solo existe para esquemas de ancho fijo.')
+  const invalido = validarEsquema(e)
+  if (invalido.length > 0) throw new ErrorGeneracion(invalido)
   const perfil = perfilDe(e)
   const esquema: TablaPlana = {
     encabezados: ['Campo', 'Desde', 'Hasta', 'Largo', 'Decimales implícitos', 'Relleno', 'Obligatorio'],
