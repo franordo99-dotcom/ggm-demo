@@ -26,6 +26,14 @@ export const RUTAS: RutaDemo[] = [
     etapa: 'D1',
   },
   {
+    ruta: '/holistor',
+    etiqueta: 'Holistor',
+    titulo: 'Destino Holistor',
+    descripcion: 'Genera el xlsx y los txt de ancho fijo (40 y 38) del fixture, con hallazgos bloqueantes, vista previa y descargas.',
+    modulos: ['destinos/comun', 'destinos/holistor'],
+    etapa: 'D2',
+  },
+  {
     ruta: '/plantilla',
     etiqueta: 'Plantilla',
     titulo: 'Plantilla por cliente',
@@ -114,7 +122,7 @@ export function buscarRuta(ruta: string): RutaDemo | undefined {
 }
 
 /** Última etapa entregada: las pantallas de etapas posteriores son vacías. */
-export const ETAPA_ACTUAL = 1
+export const ETAPA_ACTUAL = 2
 
 export function estaLista(r: RutaDemo): boolean {
   return Number(r.etapa.slice(1)) <= ETAPA_ACTUAL

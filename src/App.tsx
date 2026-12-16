@@ -6,6 +6,7 @@ import { hrefDe, useRuta } from './router'
 import { guardar, leer } from './datos/persistencia'
 import { repo } from './datos/store'
 import { Datos } from './pantallas/Datos'
+import { Holistor } from './pantallas/Holistor'
 import { cn } from './lib-utils'
 import { Button } from './components/ui/button'
 import { Badge } from './components/ui/badge'
@@ -103,7 +104,7 @@ export function App() {
             </div>
           )}
           {actual ? (
-            actual.ruta === '/' ? <Inicio visitadas={visitadas} /> : actual.ruta === '/datos' ? <Datos /> : <PantallaVacia r={actual} />
+            actual.ruta === '/' ? <Inicio visitadas={visitadas} /> : actual.ruta === '/datos' ? <Datos /> : actual.ruta === '/holistor' ? <Holistor /> : <PantallaVacia r={actual} />
           ) : (
             <Card>
               <CardHeader>
@@ -118,7 +119,7 @@ export function App() {
       </div>
 
       <footer className="mx-auto max-w-7xl px-4 pb-8 text-[11px] text-slate-500 sm:px-6 lg:px-8">
-        Boceto D1 · contratos, puertos y fixture · todo corre en este navegador, sin servicios externos.
+        Boceto D2 · destino Holistor · todo corre en este navegador, sin servicios externos.
       </footer>
     </div>
   )
