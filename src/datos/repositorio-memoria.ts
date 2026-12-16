@@ -2,8 +2,8 @@
 // fixture `ggm-referencia` y guarda lo que cambia (novedades, versiones, emisiones) en un almacén
 // (localStorage en el navegador, un Map en los tests). Si el almacén falla, el demo sigue en memoria.
 import type {
-  AltaPendiente, AtributoEmpleado, BaseEmpleadoPeriodo, CambioNovedad, Empleado, EmisionRegistrada, FilaNovedadCanonica,
-  RepoCalculo, RepoConfig, RepoEmisiones, RepoNomina, RepoNovedades, RepoPlanilla, Reloj, ResultadoGuardado,
+  AliasCruce, AltaPendiente, AtributoEmpleado, BaseEmpleadoPeriodo, CambioNovedad, Empleado, EmisionRegistrada, FilaNovedadCanonica,
+  RepoCalculo, RepoConfig, RepoEmisiones, RepoNomina, RepoNovedades, RepoPlanilla, Reloj, ResolucionAlta, ResultadoGuardado,
 } from '../../packages/nucleo/src/puertos'
 import type { MapeoConcepto } from '../../packages/nucleo/src/destinos/tipos'
 import type { EstadoPlanilla, EventoPlanilla } from '../../packages/nucleo/src/casa/planilla/tipos'
@@ -21,7 +21,13 @@ interface EstadoPersistido {
   versiones: Record<string, number>
   emisiones: EmisionRegistrada[]
   /** Lo que cambió una planilla importada (D3). Ausente = rige el fixture (estados guardados antes de D3). */
-  planilla?: { mapeos: MapeoConcepto[]; empleados: Empleado[]; atributos: AtributoEmpleado[]; eventos: EventoPlanilla[] }
+  planilla?: { mapeos: MapeoConcepto[]; empleados?: Empleado[]; atributos: AtributoEmpleado[]; eventos: EventoPlanilla[] }
+  /** Nómina que cambió desde el fixture (altas, bajas, legajos de planilla). Ausente = rige `planilla.empleados` o el fixture. */
+  empleados?: Empleado[]
+  /** Altas pendientes y ya resueltas (D4). */
+  altas?: AltaPendiente[]
+  /** Correcciones del cruce aprendidas al asociar (D4). */
+  cruces?: AliasCruce[]
 }
 
 const CLAVE_ESTADO = 'repositorio'
@@ -36,6 +42,26 @@ export interface RepositorioDemo extends RepoConfig, RepoNovedades, RepoNomina, 
   reiniciar(): boolean
   /** Avisa cada vez que cambia algo; devuelve la función para desuscribirse. */
   suscribir(fn: () => void): () => void
+}
+
+/** Aplica cambios de novedad a un estado y sube la versión del período. No guarda. */
+function conCambios(estado: EstadoPersistido, c: string, p: string, cambios: CambioNovedad[]): EstadoPersistido {
+  const fila = copiar(estado.novedades[clavePeriodo(c, p)] ?? [])
+  for (const cambio of cambios) {
+    const i = fila.findIndex((n) => n.employeeId === cambio.employeeId && n.concepto === cambio.concepto)
+    if (cambio.valor === null) {
+      if (i >= 0) fila.splice(i, 1)
+    } else if (i >= 0) {
+      fila[i] = { ...fila[i], valor: cambio.valor, origen: cambio.origen }
+    } else {
+      fila.push({ employeeId: cambio.employeeId, concepto: cambio.concepto, valor: cambio.valor, origen: cambio.origen })
+    }
+  }
+  return {
+    ...estado,
+    novedades: { ...estado.novedades, [clavePeriodo(c, p)]: fila },
+    versiones: { ...estado.versiones, [clavePeriodo(c, p)]: (estado.versiones[clavePeriodo(c, p)] ?? 0) + 1 },
+  }
 }
 
 export function crearRepositorio(fixture: FixtureGgm, reloj: Reloj, almacen: Almacen): RepositorioDemo {
@@ -54,6 +80,7 @@ export function crearRepositorio(fixture: FixtureGgm, reloj: Reloj, almacen: Alm
     oyentes.forEach((f) => f())
   }
   const version = (c: string, p: string) => `v${estado.versiones[clavePeriodo(c, p)] ?? 0}`
+  const empleadosActuales = (): Empleado[] => estado.empleados ?? estado.planilla?.empleados ?? fixture.empleados
 
   return {
     fixture,
@@ -95,30 +122,45 @@ export function crearRepositorio(fixture: FixtureGgm, reloj: Reloj, almacen: Alm
       }
       const actual = version(c, p)
       if (actual !== versionLeida) return { ok: false, motivo: 'version_desactualizada', versionActual: actual }
-      const fila = copiar(estado.novedades[clavePeriodo(c, p)] ?? [])
-      for (const cambio of cambios) {
-        const i = fila.findIndex((n) => n.employeeId === cambio.employeeId && n.concepto === cambio.concepto)
-        if (cambio.valor === null) {
-          if (i >= 0) fila.splice(i, 1)
-        } else if (i >= 0) {
-          fila[i] = { ...fila[i], valor: cambio.valor, origen: cambio.origen }
-        } else {
-          fila.push({ employeeId: cambio.employeeId, concepto: cambio.concepto, valor: cambio.valor, origen: cambio.origen })
-        }
-      }
-      estado = {
-        ...estado,
-        novedades: { ...estado.novedades, [clavePeriodo(c, p)]: fila },
-        versiones: { ...estado.versiones, [clavePeriodo(c, p)]: (estado.versiones[clavePeriodo(c, p)] ?? 0) + 1 },
-      }
+      estado = conCambios(estado, c, p, cambios)
       guardarEstado()
       return { ok: true, version: version(c, p) }
     },
 
     // RepoNomina
-    async empleados(): Promise<Empleado[]> { return copiar(estado.planilla?.empleados ?? fixture.empleados) },
+    async empleados(): Promise<Empleado[]> { return copiar(empleadosActuales()) },
     async atributos(): Promise<AtributoEmpleado[]> { return copiar(estado.planilla?.atributos ?? fixture.atributos) },
-    async altasPendientes(): Promise<AltaPendiente[]> { return [] }, // D4
+    async altasPendientes(c, p): Promise<AltaPendiente[]> { return copiar((estado.altas ?? []).filter((a) => a.companyId === c && a.periodo === p)) },
+    async cruces(c): Promise<AliasCruce[]> { return copiar((estado.cruces ?? []).filter((x) => x.companyId === c)) },
+    async guardarAltasPendientes(nuevas) {
+      const altas = copiar(estado.altas ?? [])
+      for (const a of nuevas) {
+        const i = altas.findIndex((x) => x.id === a.id)
+        if (i < 0) altas.push(copiar(a))
+        else if (altas[i].estado === 'pendiente') altas[i] = copiar(a) // una alta ya resuelta no se degrada
+      }
+      estado = { ...estado, altas }
+      guardarEstado()
+    },
+    async aplicarResolucionAlta(r: ResolucionAlta): Promise<ResultadoGuardado> {
+      const { companyId: c, periodo: p } = r.alta
+      const actual = version(c, p)
+      if (actual !== r.versionLeida) return { ok: false, motivo: 'version_desactualizada', versionActual: actual }
+      if (!(estado.altas ?? []).some((a) => a.id === r.alta.id && a.estado === 'pendiente')) {
+        return { ok: false, motivo: 'cambios_invalidos', detalle: 'La alta ya no está pendiente.' }
+      }
+      // Todo o nada: se arma el estado nuevo completo y recién después se guarda.
+      let nuevo: EstadoPersistido = { ...estado, altas: (estado.altas ?? []).map((a) => (a.id === r.alta.id ? copiar(r.alta) : a)) }
+      if (r.empleadoNuevo) nuevo = { ...nuevo, empleados: [...copiar(empleadosActuales()), copiar(r.empleadoNuevo)] }
+      if (r.alias.length > 0) nuevo = { ...nuevo, cruces: [...(estado.cruces ?? []).filter((x) => !r.alias.some((y) => y.clave === x.clave)), ...copiar(r.alias)] }
+      estado = r.cambios.length > 0 ? conCambios(nuevo, c, p, r.cambios) : nuevo
+      guardarEstado()
+      return { ok: true, version: version(c, p) }
+    },
+    async registrarEgreso(_c, employeeId, fecha) {
+      estado = { ...estado, empleados: copiar(empleadosActuales()).map((e) => (e.id === employeeId ? { ...e, egreso: fecha } : e)) }
+      guardarEstado()
+    },
 
     // RepoEmisiones
     async emisiones(c, p) { return copiar(estado.emisiones.filter((e) => e.unidad.companyId === c && e.unidad.periodo === p)) },
@@ -138,8 +180,8 @@ export function crearRepositorio(fixture: FixtureGgm, reloj: Reloj, almacen: Alm
 
     // RepoPlanilla
     async aplicarPlanilla(_c: string, nuevo: EstadoPlanilla, evento: EventoPlanilla) {
-      const { empleados, atributos } = aplicarEstadoPlanilla(nuevo, estado.planilla?.empleados ?? fixture.empleados)
-      estado = { ...estado, planilla: { mapeos: copiar(nuevo.mapeos), empleados, atributos, eventos: [...(estado.planilla?.eventos ?? []), copiar(evento)] } }
+      const { empleados, atributos } = aplicarEstadoPlanilla(nuevo, empleadosActuales())
+      estado = { ...estado, empleados, planilla: { mapeos: copiar(nuevo.mapeos), atributos, eventos: [...(estado.planilla?.eventos ?? []), copiar(evento)] } }
       guardarEstado()
     },
     async eventosPlanilla() { return copiar(estado.planilla?.eventos ?? []) },

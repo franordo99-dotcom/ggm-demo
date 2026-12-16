@@ -128,3 +128,82 @@ test('aplicarPlanilla cambia mapeos, legajos y atributos que leen los puertos, d
   assert.equal((await otro.mapeos(fx.empresa.id)).find((m) => m.concepto === 'COMISION')!.codigoHolistor, '007000')
   assert.deepEqual(await otro.eventosPlanilla(fx.empresa.id), [])
 })
+
+// --- D4: carga y altas contra el repositorio en memoria ------------------------------------------
+import { cargarEntradaExcel, resolverAltaPendiente, registrarBaja, type PuertosNomina } from '../../packages/nucleo/src/nomina/servicio'
+import { escribirTablas } from '../../packages/nucleo/src/destinos/comun/xlsx-io'
+
+const puertos = (r: ReturnType<typeof crearRepositorio>): PuertosNomina => ({ nomina: r, novedades: r, config: r })
+const base = { companyId: fx.empresa.id, periodo: fx.periodo, empresaCuit: fx.empresa.cuit }
+const excelFixture = () => escribirTablas([{ nombre: 'Novedades', tabla: fx.entradaExcel }])
+
+test('cargar el Excel: 2 pendientes persistidas, novedades iguales sin cambios y nadie de baja', async () => {
+  const almacen = almacenEnMemoria()
+  const repo = crearRepositorio(fx, reloj, almacen)
+  const v0 = await repo.versionDelPeriodo(fx.empresa.id, fx.periodo)
+  const r = await cargarEntradaExcel(puertos(repo), { ...base, bytes: excelFixture() })
+  assert.ok(r.ok && r.resumen.pendientesNuevas === 2 && r.resumen.celdasIguales === fx.novedades.length)
+  assert.equal(await repo.versionDelPeriodo(fx.empresa.id, fx.periodo), v0, 'sin cambios de novedades no sube la versión')
+  assert.equal((await repo.empleados(fx.empresa.id)).length, fx.empleados.length)
+  // Recargar desde el almacén (como al reabrir el HTML).
+  const otra = crearRepositorio(fx, reloj, almacen)
+  const altas = await otra.altasPendientes(fx.empresa.id, fx.periodo)
+  assert.equal(altas.filter((a) => a.estado === 'pendiente').length, 2)
+})
+
+test('un Excel con un valor distinto cambia solo esa novedad y sube la versión', async () => {
+  const repo = crearRepositorio(fx, reloj, almacenEnMemoria())
+  const t = { ...fx.entradaExcel, filas: fx.entradaExcel.filas.map((f) => [...f]) }
+  const col = t.encabezados.indexOf('Hs. extras 50 %')
+  t.filas[0][col] = 99
+  const r = await cargarEntradaExcel(puertos(repo), { ...base, bytes: escribirTablas([{ nombre: 'Novedades', tabla: t }]) })
+  assert.ok(r.ok && r.resumen.celdasModificadas + r.resumen.celdasNuevas === 1)
+  const nov = await repo.novedadesDelPeriodo(fx.empresa.id, fx.periodo)
+  assert.equal(nov.find((n) => n.employeeId === fx.empleados[0].id && n.concepto === 'HE_50')?.valor, 99)
+})
+
+test('alta: el empleado y sus novedades se guardan juntos, sobreviven a la recarga y "reiniciar" los borra', async () => {
+  const almacen = almacenEnMemoria()
+  const repo = crearRepositorio(fx, reloj, almacen)
+  await cargarEntradaExcel(puertos(repo), { ...base, bytes: excelFixture() })
+  const ismael = (await repo.altasPendientes(fx.empresa.id, fx.periodo)).find((a) => a.filaOrigen['Legajo'] === '2901')!
+  const r = await resolverAltaPendiente(puertos(repo), { ...base, altaId: ismael.id, accion: { tipo: 'alta', legajoHolistor: '2901', apellidoNombre: 'Pellerano Quiroz, Ismael', sucursal: '03', ingreso: '2025-03-10' } })
+  assert.ok(r.ok)
+  const otra = crearRepositorio(fx, reloj, almacen)
+  const emps = await otra.empleados(fx.empresa.id)
+  const nuevo = emps.find((e) => e.legajoDestino === '2901')!
+  assert.ok(nuevo)
+  assert.equal(emps.length, fx.empleados.length + 1)
+  assert.equal((await otra.novedadesDelPeriodo(fx.empresa.id, fx.periodo)).filter((n) => n.employeeId === nuevo.id).length, ismael.novedades.length)
+  otra.reiniciar()
+  assert.equal((await otra.empleados(fx.empresa.id)).length, fx.empleados.length)
+  assert.equal((await otra.altasPendientes(fx.empresa.id, fx.periodo)).length, 0)
+})
+
+test('resolver con la versión desactualizada no cambia nada (todo o nada)', async () => {
+  const repo = crearRepositorio(fx, reloj, almacenEnMemoria())
+  await cargarEntradaExcel(puertos(repo), { ...base, bytes: excelFixture() })
+  const alta = (await repo.altasPendientes(fx.empresa.id, fx.periodo))[0]
+  const r = await repo.aplicarResolucionAlta({ alta: { ...alta, estado: 'descartada' }, empleadoNuevo: null, alias: [], cambios: [], versionLeida: 'v0' })
+  assert.ok(!r.ok && r.motivo === 'version_desactualizada')
+  assert.equal((await repo.altasPendientes(fx.empresa.id, fx.periodo)).filter((a) => a.estado === 'pendiente').length, 2)
+})
+
+test('baja explícita: queda el egreso, solo de ese empleado', async () => {
+  const repo = crearRepositorio(fx, reloj, almacenEnMemoria())
+  const e = fx.empleados[0]
+  const r = await registrarBaja(puertos(repo), { companyId: fx.empresa.id, employeeId: e.id, fecha: '2026-12-20' })
+  assert.ok(r.ok)
+  const emps = await repo.empleados(fx.empresa.id)
+  assert.equal(emps.find((x) => x.id === e.id)?.egreso, '2026-12-20')
+  assert.equal(emps.filter((x) => x.egreso !== null).length, 2)
+})
+
+test('guardarAltasPendientes no degrada una alta ya resuelta', async () => {
+  const repo = crearRepositorio(fx, reloj, almacenEnMemoria())
+  await cargarEntradaExcel(puertos(repo), { ...base, bytes: excelFixture() })
+  const alta = (await repo.altasPendientes(fx.empresa.id, fx.periodo))[0]
+  await resolverAltaPendiente(puertos(repo), { ...base, altaId: alta.id, accion: { tipo: 'descartar' } })
+  await repo.guardarAltasPendientes([alta]) // la versión vieja, pendiente
+  assert.equal((await repo.altasPendientes(fx.empresa.id, fx.periodo)).find((a) => a.id === alta.id)?.estado, 'descartada')
+})

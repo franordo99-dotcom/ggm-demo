@@ -56,9 +56,7 @@ export interface HojaLeida {
   celdas: Array<Array<CeldaLeida | null>>
 }
 
-/** Lee un xlsx conservando el tipo de cada celda (los tests y los lectores de entrada lo usan). */
-export function leerXlsx(bytes: Uint8Array): HojaLeida[] {
-  const wb = XLSX.read(bytes, { type: 'array', cellNF: true })
+function convertirLibro(wb: XLSX.WorkBook): HojaLeida[] {
   return wb.SheetNames.map((nombre) => {
     const ws = wb.Sheets[nombre]
     const ref = ws['!ref']
@@ -76,6 +74,60 @@ export function leerXlsx(bytes: Uint8Array): HojaLeida[] {
     }
     return { nombre, celdas }
   })
+}
+
+/** Lee un xlsx conservando el tipo de cada celda (los tests y los lectores de entrada lo usan). */
+export function leerXlsx(bytes: Uint8Array): HojaLeida[] {
+  return convertirLibro(XLSX.read(bytes, { type: 'array', cellNF: true }))
+}
+
+// --- lectura de archivos de terceros -------------------------------------------------------------
+// xlsx 0.18.5 tiene avisos conocidos al leer archivos hostiles (ver docs/CARGA_Y_ALTAS.md). El boceto
+// solo usa datos sintéticos, pero los archivos que sube el usuario pasan por esta puerta con límites.
+
+export interface LimitesLectura {
+  maxBytes: number
+  maxHojas: number
+  maxFilas: number
+  maxColumnas: number
+}
+export const LIMITES_LECTURA: LimitesLectura = { maxBytes: 5 * 1024 * 1024, maxHojas: 10, maxFilas: 5000, maxColumnas: 100 }
+
+export type CodigoErrorLectura = 'NO_ES_XLSX' | 'DEMASIADO_GRANDE' | 'DEMASIADAS_HOJAS' | 'DEMASIADAS_FILAS' | 'DEMASIADAS_COLUMNAS' | 'ILEGIBLE'
+export class ErrorLectura extends Error {
+  constructor(readonly codigo: CodigoErrorLectura, mensaje: string) {
+    super(mensaje)
+    this.name = 'ErrorLectura'
+  }
+}
+
+/** Como `leerXlsx`, pero exige firma de zip y respeta tamaño, cantidad de hojas, filas y columnas. */
+export function leerXlsxAcotado(bytes: Uint8Array, limites: LimitesLectura = LIMITES_LECTURA): HojaLeida[] {
+  // SheetJS lee cualquier cosa como texto: un xlsx de verdad es un zip ("PK\x03\x04").
+  if (bytes.length < 4 || bytes[0] !== 0x50 || bytes[1] !== 0x4b || bytes[2] !== 0x03 || bytes[3] !== 0x04) {
+    throw new ErrorLectura('NO_ES_XLSX', 'El archivo no es un .xlsx.')
+  }
+  if (bytes.length > limites.maxBytes) {
+    throw new ErrorLectura('DEMASIADO_GRANDE', `El archivo pesa más de ${Math.round(limites.maxBytes / 1024 / 1024)} MB.`)
+  }
+  let wb: XLSX.WorkBook
+  try {
+    const nombres = XLSX.read(bytes, { type: 'array', bookSheets: true }).SheetNames
+    if (nombres.length > limites.maxHojas) throw new ErrorLectura('DEMASIADAS_HOJAS', `El archivo tiene ${nombres.length} hojas (máximo ${limites.maxHojas}).`)
+    wb = XLSX.read(bytes, { type: 'array', cellNF: true, sheetRows: limites.maxFilas + 1 })
+  } catch (e) {
+    if (e instanceof ErrorLectura) throw e
+    throw new ErrorLectura('ILEGIBLE', 'No se pudo leer el archivo: tiene que ser un .xlsx válido.')
+  }
+  for (const nombre of wb.SheetNames) {
+    const ws = wb.Sheets[nombre]
+    const completo = (ws['!fullref'] ?? ws['!ref']) as string | undefined
+    if (!completo) continue
+    const r = XLSX.utils.decode_range(completo)
+    if (r.e.r - r.s.r + 1 > limites.maxFilas) throw new ErrorLectura('DEMASIADAS_FILAS', `La hoja "${nombre}" tiene más de ${limites.maxFilas} filas.`)
+    if (r.e.c - r.s.c + 1 > limites.maxColumnas) throw new ErrorLectura('DEMASIADAS_COLUMNAS', `La hoja "${nombre}" tiene más de ${limites.maxColumnas} columnas.`)
+  }
+  return convertirLibro(wb)
 }
 
 /** Hoja → TablaPlana (primera fila = encabezados). Para lectores por encabezado (D4, D5, D8). */

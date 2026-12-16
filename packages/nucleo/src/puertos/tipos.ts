@@ -108,12 +108,36 @@ export interface EmisionRegistrada {
   creadaEn: string // ISO, viene del Reloj inyectado
 }
 
+/** Un desconocido del Excel de entrada: la fila de origen queda guardada y las novedades NO se guardan hasta resolverlo (ADR-015). */
 export interface AltaPendiente {
-  id: string
+  id: string // determinista: la misma fila subida dos veces no duplica la pendiente
   companyId: string
   periodo: string
-  filaOrigen: Record<string, string | number | null>
+  filaOrigen: Record<string, string | number | null> // celdas tal cual vinieron, por encabezado
+  numeroFila: number // fila en la hoja (la 1 es el encabezado)
+  legajo: string | null // el que vino en el Excel
+  nombre: string | null // el que vino en el Excel
+  motivo: 'desconocido' | 'ambiguo'
+  candidatos: string[] // employeeId posibles cuando el cruce es ambiguo
+  novedades: Array<{ concepto: string; valor: number }> // lo que traía la fila, sin guardar
   estado: 'pendiente' | 'alta' | 'asociada' | 'descartada'
+  resolucion: { employeeId: string } | null // alta o asociada: a quién quedó
+}
+
+/** Corrección del cruce: "este legajo / este nombre del Excel es este empleado". Se aprende al asociar. */
+export interface AliasCruce {
+  companyId: string
+  clave: string // 'L:<legajo>' o 'N:<nombre normalizado>'
+  employeeId: string
+}
+
+/** Todo lo que cambia al resolver una alta, para guardarlo junto (en estudio360, una transacción). */
+export interface ResolucionAlta {
+  alta: AltaPendiente // ya con el estado nuevo
+  empleadoNuevo: Empleado | null
+  alias: AliasCruce[]
+  cambios: CambioNovedad[]
+  versionLeida: string
 }
 
 // --- Puertos ---------------------------------------------------------------------------------
@@ -139,7 +163,15 @@ export interface RepoNovedades {
 export interface RepoNomina {
   empleados(companyId: string): Promise<Empleado[]>
   atributos(companyId: string): Promise<AtributoEmpleado[]>
+  /** Todas las altas del período (pendientes y ya resueltas): hace falta para no volver a preguntar lo descartado. */
   altasPendientes(companyId: string, periodo: string): Promise<AltaPendiente[]>
+  cruces(companyId: string): Promise<AliasCruce[]>
+  /** Upsert por id. Idempotente. */
+  guardarAltasPendientes(altas: AltaPendiente[]): Promise<void>
+  /** Todo o nada: empleado nuevo, alias, estado de la alta y novedades, con control de versión de las novedades. */
+  aplicarResolucionAlta(r: ResolucionAlta): Promise<ResultadoGuardado>
+  /** Baja explícita (ADR-015): solo cuando alguien la carga, con fecha de egreso. */
+  registrarEgreso(companyId: string, employeeId: string, fecha: string): Promise<void>
 }
 
 export interface RepoEmisiones {

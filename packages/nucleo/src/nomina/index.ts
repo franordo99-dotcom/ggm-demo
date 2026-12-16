@@ -1,0 +1,10 @@
+// nomina/: altas pendientes, política de nómina, cruce, parser del Excel de entrada y lector S360_NOMINA (→ M7).
+export { POLITICA_GGM, type PoliticaNomina } from './politica'
+export { normalizarCuil, normalizarLegajo, normalizarNombre, normalizarTexto, esFechaValida } from './normalizar'
+export { leerEntrada, leerEntradaXlsx, type AliasEntrada, type AvisoCarga, type ContextoEntrada, type FilaEntrada, type ResultadoEntrada } from './entrada'
+export { emparejarFila, indexarEmpleados, type ResultadoCruce } from './emparejar'
+export { procesarCarga, idAlta, activoEn, type ContextoCarga, type ResultadoCarga, type ResumenCarga } from './carga'
+export { resolverAlta, validarEgreso, type AccionAlta, type ErrorAlta, type ResultadoResolucion } from './altas'
+export { hallazgosAltasPendientes } from './bloqueos'
+export { leerS360Nomina, leerS360NominaXlsx, cotejarNomina, type Cotejo, type FilaNominaLeida, type ResultadoS360Nomina } from './s360-nomina'
+export { cargarEntradaExcel, resolverAltaPendiente, registrarBaja, type PuertosNomina, type ResultadoCargaExcel, type ResultadoResolver } from './servicio'
