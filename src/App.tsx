@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Ban, Check, ChevronRight, RotateCcw, Sparkles } from 'lucide-react'
 import logo from './assets/logo-estudio360-mark.png'
-import { RUTAS, buscarRuta, type RutaDemo } from './rutas'
+import { RUTAS, buscarRuta, estaLista, type RutaDemo } from './rutas'
 import { hrefDe, useRuta } from './router'
-import { guardar, leer, reiniciarTodo } from './datos/persistencia'
+import { guardar, leer } from './datos/persistencia'
+import { repo } from './datos/store'
+import { Datos } from './pantallas/Datos'
 import { cn } from './lib-utils'
 import { Button } from './components/ui/button'
 import { Badge } from './components/ui/badge'
@@ -28,7 +30,7 @@ export function App() {
   }, [actual])
 
   function reiniciar() {
-    const ok = reiniciarTodo()
+    const ok = repo.reiniciar()
     setVisitadas([])
     setAviso(ok ? 'Demo reiniciada: se borró lo guardado en este navegador.' : 'No se pudo borrar el almacenamiento local (el navegador lo bloquea). El estado en pantalla sí se reinició.')
     window.setTimeout(() => setAviso(null), 4000)
@@ -101,7 +103,7 @@ export function App() {
             </div>
           )}
           {actual ? (
-            actual.ruta === '/' ? <Inicio visitadas={visitadas} /> : <PantallaVacia r={actual} />
+            actual.ruta === '/' ? <Inicio visitadas={visitadas} /> : actual.ruta === '/datos' ? <Datos /> : <PantallaVacia r={actual} />
           ) : (
             <Card>
               <CardHeader>
@@ -116,7 +118,7 @@ export function App() {
       </div>
 
       <footer className="mx-auto max-w-7xl px-4 pb-8 text-[11px] text-slate-500 sm:px-6 lg:px-8">
-        Boceto D0 · andamiaje y estética · todo corre en este navegador, sin servicios externos.
+        Boceto D1 · contratos, puertos y fixture · todo corre en este navegador, sin servicios externos.
       </footer>
     </div>
   )
@@ -133,7 +135,7 @@ function Inicio({ visitadas }: { visitadas: string[] }) {
       <Card>
         <CardHeader>
           <CardTitle>Recorrido guiado</CardTitle>
-          <CardDescription>Cada paso es una pantalla. Por ahora están vacías: se van llenando etapa por etapa.</CardDescription>
+          <CardDescription>Cada paso es una pantalla. Las que dicen "Listo" ya se pueden usar; el resto se va llenando etapa por etapa.</CardDescription>
         </CardHeader>
         <CardContent>
           <ol className="divide-y divide-slate-100">
@@ -147,7 +149,7 @@ function Inicio({ visitadas }: { visitadas: string[] }) {
                     <span className="block text-sm font-medium text-slate-800">{r.titulo}</span>
                     <span className="block truncate text-xs text-slate-500">{r.descripcion}</span>
                   </span>
-                  <Badge variant="ambar">Llega en {r.etapa}</Badge>
+                  {estaLista(r) ? <Badge variant="verde">Listo</Badge> : <Badge variant="ambar">Llega en {r.etapa}</Badge>}
                   <ChevronRight className="size-4 text-slate-300 group-hover:text-slate-500" />
                 </a>
               </li>

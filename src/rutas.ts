@@ -18,6 +18,14 @@ export const RUTAS: RutaDemo[] = [
     etapa: 'D9',
   },
   {
+    ruta: '/datos',
+    etiqueta: 'Datos',
+    titulo: 'Datos de referencia',
+    descripcion: 'Fixture ggm-referencia: empleados, sucursales, novedades del período y salidas sintéticas, servidos por el repositorio en memoria.',
+    modulos: ['puertos/', 'destinos/__fixtures__'],
+    etapa: 'D1',
+  },
+  {
     ruta: '/plantilla',
     etiqueta: 'Plantilla',
     titulo: 'Plantilla por cliente',
@@ -103,4 +111,11 @@ export const RUTA_INICIO = '/'
 
 export function buscarRuta(ruta: string): RutaDemo | undefined {
   return RUTAS.find((r) => r.ruta === ruta)
+}
+
+/** Última etapa entregada: las pantallas de etapas posteriores son vacías. */
+export const ETAPA_ACTUAL = 1
+
+export function estaLista(r: RutaDemo): boolean {
+  return Number(r.etapa.slice(1)) <= ETAPA_ACTUAL
 }
