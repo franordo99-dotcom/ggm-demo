@@ -15,7 +15,7 @@ Fuentes (en `/mnt/project-files/`): `specs/DEMO_SPEC_GGM.md` (manda para este re
 - **Solo imports relativos** dentro del núcleo.
 - `packages/nucleo/src/` es **espejo de `estudio360/lib/`** (DEMO_SPEC §2.1). Nombres reservados prohibidos: `casa/resolver.ts`, `casa/tipos.ts`, `emision/exportar-periodo.ts`, `destinos/registry.ts`, `destinos/sueldosnet/**`.
 - Tests `*.test.ts` y goldens `__golden__/` junto al código, con `node:test` vía `tsx --test`.
-- Acceso a datos por puertos (`puertos/`); la app los implementa en `app/_datos/`.
+- Acceso a datos por puertos (`puertos/`); la app los implementa en `src/datos/`.
 
 ## Verificación mínima
 `npm run typecheck` · `npm run lint` · `npm test` · `npm run build` (deja `entregas/ggm-boceto.html`).
