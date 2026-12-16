@@ -1,6 +1,6 @@
 # ggm-demo — reglas del repo
 
-Demo funcional del portal GGM con datos sintéticos, en el stack y la estética de Studio 360. Su núcleo (`packages/nucleo/`) es la **fuente** de los módulos que después se traspasan a `estudio360` (M3–M8).
+Boceto del portal GGM con datos sintéticos, con la estética de Studio 360, entregado como **un HTML único** (`ggm-boceto.html`, Vite + React + TS + `vite-plugin-singlefile`). Su núcleo (`packages/nucleo/`) es la **fuente** de los módulos que después se traspasan a `estudio360` (M3–M8).
 
 Fuentes (en `/mnt/project-files/`): `specs/DEMO_SPEC_GGM.md` (manda para este repo), `specs/ARCH_CASAS_Y_DESTINOS.md`, `specs/ADRs_CASAS_Y_DESTINOS.md`, `specs/TRASPASO.md`.
 
@@ -18,7 +18,7 @@ Fuentes (en `/mnt/project-files/`): `specs/DEMO_SPEC_GGM.md` (manda para este re
 - Acceso a datos por puertos (`puertos/`); la app los implementa en `app/_datos/`.
 
 ## Verificación mínima
-`npx tsc --noEmit` · `npm run lint` · `npm test` · `npm run build` (export estático a `out/`).
+`npm run typecheck` · `npm run lint` · `npm test` · `npm run build` (deja `entregas/ggm-boceto.html`).
 
-## Git
-Una rama por milestone `demo/D<n>-<slug>` desde `main`, PR en draft a `main`. Nunca mergear ni pushear a `main`.
+## Git (modo boceto; manda sobre la semilla original)
+Commit y push directo a `main`, sin PRs. Un commit por tarea (`D<n>: <qué>`) y un tag `D<n>` al cerrar cada etapa. Pushear seguido.

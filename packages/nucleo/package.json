@@ -1,0 +1,10 @@
+{
+  "name": "@ggm/nucleo",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Núcleo puro (sin React ni navegador). Fuente de los módulos que se traspasan a estudio360/lib.",
+  "dependencies": {
+    "decimal.js": "^10.6.0"
+  }
+}
