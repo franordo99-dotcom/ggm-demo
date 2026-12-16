@@ -9,6 +9,8 @@ import type { MapeoConcepto } from '../../packages/nucleo/src/destinos/tipos'
 import type { EstadoPlanilla, EventoPlanilla } from '../../packages/nucleo/src/casa/planilla/tipos'
 import { aplicarEstadoPlanilla } from '../../packages/nucleo/src/casa/planilla/estado'
 import type { FixtureGgm } from '../../packages/nucleo/src/destinos/__fixtures__/ggm-referencia/generar'
+import { REGLAS_GGM } from '../../packages/nucleo/src/calculo/reglas-ggm'
+import type { ArchivoHistorico, CorridaCalculo, EventoCalculo, ImportacionResultado, ParametrosCalculo, ReglaCalculo } from '../../packages/nucleo/src/calculo/tipos'
 
 export interface Almacen {
   leer<T>(clave: string, porDefecto: T): T
@@ -28,7 +30,18 @@ interface EstadoPersistido {
   altas?: AltaPendiente[]
   /** Correcciones del cruce aprendidas al asociar (D4). */
   cruces?: AliasCruce[]
+  /** Calculadora (D5). Ausente = rigen las reglas semilla y las bases del fixture. */
+  reglas?: ReglaCalculo[]
+  parametrosCalculo?: ParametrosCalculo
+  corridas?: CorridaCalculo[]
+  importaciones?: ImportacionResultado[]
+  bases?: BaseEmpleadoPeriodo[]
+  archivosHistorico?: ArchivoHistorico[]
+  eventosCalculo?: EventoCalculo[]
 }
+
+/** Corridas que se conservan por período: las descartadas más viejas se van, las aplicadas y el borrador no. */
+const MAX_CORRIDAS_POR_PERIODO = 10
 
 const CLAVE_ESTADO = 'repositorio'
 const clavePeriodo = (companyId: string, periodo: string) => `${companyId}|${periodo}`
@@ -64,6 +77,21 @@ function conCambios(estado: EstadoPersistido, c: string, p: string, cambios: Cam
   }
 }
 
+const conCorrida = (corridas: CorridaCalculo[], c: CorridaCalculo): CorridaCalculo[] => [...corridas.filter((x) => x.id !== c.id), copiar(c)]
+
+function acotarCorridas(corridas: CorridaCalculo[]): CorridaCalculo[] {
+  let r = corridas
+  const clave = (c: CorridaCalculo) => `${c.companyId}|${c.periodo}`
+  for (const k of new Set(corridas.map(clave))) {
+    const grupo = r.filter((c) => clave(c) === k)
+    const sobran = grupo.length - MAX_CORRIDAS_POR_PERIODO
+    if (sobran <= 0) continue
+    const sacar = new Set(grupo.filter((c) => c.estado === 'descartada').slice(0, sobran).map((c) => c.id))
+    r = r.filter((c) => !sacar.has(c.id))
+  }
+  return r
+}
+
 export function crearRepositorio(fixture: FixtureGgm, reloj: Reloj, almacen: Almacen): RepositorioDemo {
   const companyId = fixture.empresa.id
   const semilla = (): EstadoPersistido => ({
@@ -81,6 +109,7 @@ export function crearRepositorio(fixture: FixtureGgm, reloj: Reloj, almacen: Alm
   }
   const version = (c: string, p: string) => `v${estado.versiones[clavePeriodo(c, p)] ?? 0}`
   const empleadosActuales = (): Empleado[] => estado.empleados ?? estado.planilla?.empleados ?? fixture.empleados
+  const basesActuales = (): BaseEmpleadoPeriodo[] => estado.bases ?? fixture.bases
 
   return {
     fixture,
@@ -188,6 +217,62 @@ export function crearRepositorio(fixture: FixtureGgm, reloj: Reloj, almacen: Alm
 
     // RepoCalculo
     async tablasValores() { return copiar(fixture.tablasValores) },
-    async bases(): Promise<BaseEmpleadoPeriodo[]> { return copiar(fixture.bases) },
+    async bases(): Promise<BaseEmpleadoPeriodo[]> { return copiar(basesActuales()) },
+    async reglas() { return copiar(estado.reglas ?? REGLAS_GGM) },
+    async guardarRegla(_c, regla) {
+      const otras = (estado.reglas ?? REGLAS_GGM).filter((r) => !(r.clave === regla.clave && r.version === regla.version))
+      estado = { ...estado, reglas: [...copiar(otras), copiar(regla)] }
+      guardarEstado()
+    },
+    async parametrosCalculo() { return copiar(estado.parametrosCalculo ?? {}) },
+    async guardarParametrosCalculo(_c, p) {
+      estado = { ...estado, parametrosCalculo: copiar(p) }
+      guardarEstado()
+    },
+    async corridas(c, p) { return copiar((estado.corridas ?? []).filter((x) => x.companyId === c && x.periodo === p)) },
+    async guardarCorrida(corrida) {
+      estado = { ...estado, corridas: acotarCorridas(conCorrida(estado.corridas ?? [], corrida)) }
+      guardarEstado()
+    },
+    async aplicarCorrida(r): Promise<ResultadoGuardado> {
+      const { companyId: c, periodo: p } = r.corrida
+      const actual = version(c, p)
+      if (actual !== r.versionLeida) return { ok: false, motivo: 'version_desactualizada', versionActual: actual }
+      // Todo o nada: novedades, corrida y evento se arman juntos y se guardan una sola vez.
+      let nuevo: EstadoPersistido = { ...estado, corridas: acotarCorridas(conCorrida(estado.corridas ?? [], r.corrida)), eventosCalculo: [...(estado.eventosCalculo ?? []), copiar(r.evento)] }
+      if (r.cambios.length > 0) nuevo = conCambios(nuevo, c, p, r.cambios)
+      estado = nuevo
+      guardarEstado()
+      return { ok: true, version: version(c, p) }
+    },
+    async importaciones(_c, p) { return copiar((estado.importaciones ?? []).filter((x) => x.periodo === p)) },
+    async guardarImportacion(_c, i) {
+      estado = { ...estado, importaciones: [...(estado.importaciones ?? []).filter((x) => x.id !== i.id), copiar(i)] }
+      guardarEstado()
+    },
+    async archivosHistorico() { return copiar(estado.archivosHistorico ?? []) },
+    async guardarHistorico(_c, nuevas, archivo) {
+      const bases = basesActuales().filter((b) => b.periodo !== archivo.periodo)
+      estado = {
+        ...estado,
+        bases: [...copiar(bases), ...copiar(nuevas)],
+        archivosHistorico: [...(estado.archivosHistorico ?? []).filter((a) => a.periodo !== archivo.periodo), copiar(archivo)],
+      }
+      guardarEstado()
+    },
+    async quitarHistorico(_c, periodos) {
+      const fuera = new Set(periodos)
+      estado = {
+        ...estado,
+        bases: copiar(basesActuales().filter((b) => !fuera.has(b.periodo))),
+        archivosHistorico: (estado.archivosHistorico ?? []).filter((a) => !fuera.has(a.periodo)),
+      }
+      guardarEstado()
+    },
+    async eventosCalculo() { return copiar(estado.eventosCalculo ?? []) },
+    async registrarEventoCalculo(e) {
+      estado = { ...estado, eventosCalculo: [...(estado.eventosCalculo ?? []), copiar(e)] }
+      guardarEstado()
+    },
   }
 }

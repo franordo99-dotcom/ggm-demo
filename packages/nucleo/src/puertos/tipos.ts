@@ -2,6 +2,7 @@
 // implementan con Supabase (M4–M8); en el boceto, con el repositorio en memoria de src/datos/.
 import type { MapeoConcepto, UnidadEmision } from '../destinos/tipos'
 import type { EstadoPlanilla, EventoPlanilla } from '../casa/planilla/tipos'
+import type { ArchivoHistorico, CorridaCalculo, EventoCalculo, ImportacionResultado, ParametrosCalculo, ReglaCalculo } from '../calculo/tipos'
 
 export interface Casa {
   id: string
@@ -97,6 +98,8 @@ export interface BaseEmpleadoPeriodo {
   clave: string // p. ej. 'COMISION'
   valor: number
   origen: 'novedades' | 'holistor' | 'excel_inicial'
+  /** Archivo del que salió (histórico cargado desde S360_CONTROL). */
+  archivoSha256?: string
 }
 
 export interface EmisionRegistrada {
@@ -183,6 +186,35 @@ export interface RepoEmisiones {
 export interface RepoCalculo {
   tablasValores(): Promise<TablaValor[]>
   bases(companyId: string): Promise<BaseEmpleadoPeriodo[]>
+
+  /** Todas las versiones de todas las reglas (el motor elige las vigentes al período). */
+  reglas(companyId: string): Promise<ReglaCalculo[]>
+  /** Upsert por (clave, versión). */
+  guardarRegla(companyId: string, regla: ReglaCalculo): Promise<void>
+  parametrosCalculo(companyId: string): Promise<ParametrosCalculo>
+  guardarParametrosCalculo(companyId: string, p: ParametrosCalculo): Promise<void>
+
+  corridas(companyId: string, periodo: string): Promise<CorridaCalculo[]>
+  /** Upsert por id. */
+  guardarCorrida(c: CorridaCalculo): Promise<void>
+  /**
+   * Aplicar una corrida: escribe los importes en novedades (con control de versión), deja la corrida como aplicada y
+   * registra el evento `calculo_aplicado`. Todo o nada (en estudio360, una transacción).
+   */
+  aplicarCorrida(r: { corrida: CorridaCalculo; cambios: CambioNovedad[]; versionLeida: string; evento: EventoCalculo }): Promise<ResultadoGuardado>
+
+  importaciones(companyId: string, periodo: string): Promise<ImportacionResultado[]>
+  /** Upsert por id. */
+  guardarImportacion(companyId: string, i: ImportacionResultado): Promise<void>
+
+  archivosHistorico(companyId: string): Promise<ArchivoHistorico[]>
+  /** Reemplaza las bases de ese período (todas las claves) y registra el archivo. Idempotente. */
+  guardarHistorico(companyId: string, bases: BaseEmpleadoPeriodo[], archivo: ArchivoHistorico): Promise<void>
+  /** Quita las bases y los archivos de esos períodos. */
+  quitarHistorico(companyId: string, periodos: string[]): Promise<void>
+
+  eventosCalculo(companyId: string): Promise<EventoCalculo[]>
+  registrarEventoCalculo(e: EventoCalculo): Promise<void>
 }
 
 export interface RepoPlanilla {
