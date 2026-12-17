@@ -9,3 +9,9 @@ Pantalla: `/` (Inicio). Núcleo: `recorrido/` (`pasos.ts`, `estado.ts`). **Solo 
 - **Dar de alta bloquea el cálculo (a propósito).** Un alta no trae convenio ni remuneración, así que la corrida la marca `VARIABLE_FALTANTE` hasta que se carguen por la planilla de atributos. El recorrido sugiere descartar (alcanza para seguir) y hay un test que fija ese comportamiento.
 - **Smoke (`npm run smoke`).** Adaptación de «servir `out/`» al HTML único: abre `entregas/ggm-boceto.html` como `file://`, verifica el marcador de cada ruta, que no haya errores de consola, que el comparador conserve una explicación al recargar, que se pueda crear un esquema nuevo y que «Reiniciar demo» vuelva a cero. Requiere Playwright instalado en la máquina (no es dependencia del repo).
 - **Cierre de pendientes:** explicaciones del comparador persistentes (puerto `RepoExplicaciones`) y alta de esquema con nombre nuevo desde la pantalla.
+
+## Observaciones de la revisión (aceptadas, declaradas)
+- El test de recorrido completo está en `src/datos/` y no en `packages/nucleo/`: usa el repositorio en memoria del demo (que implementa los puertos). Corre sin navegador; en el núcleo está el test unitario de los pasos. En `estudio360` la misma secuencia se corre contra la implementación Supabase de los puertos (batería de contrato, `TRASPASO.md` §6).
+- El paso «carga» se infiere de que hay altas registradas (con el fixture siempre las hay); una carga sin desconocidos no lo marcaría.
+- Las explicaciones del comparador se guardan por legajo + columna del período, no por archivo: si se cargan otros archivos quedan explicaciones huérfanas que igual cuentan para el paso del comparador.
+- Nombre de esquema nuevo: la comparación de duplicados distingue mayúsculas.
