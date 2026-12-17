@@ -40,7 +40,7 @@ Nota de seguridad: 0.18.5 tiene avisos conocidos (prototype pollution y ReDoS al
 10. **Nombre del archivo:** `HOLISTOR_<cuit solo dígitos>_<AAAA-MM>_<tipo><orden>[_suc<cod>[-<cod>]]_v<n>.<xlsx|txt>`. `<n>` es el número de emisión (`generarHolistor(..., { versionEmision })`, lo pasa `emision/` en D6); por defecto 1.
 11. **`generar` con bloqueantes** lanza `ErrorGeneracion` (con los hallazgos); nunca escribe un archivo a medias.
 12. **Hallazgos extra** respecto de la lista de §3.3, todos bloqueantes: `CAMPO_SIN_COLUMNA`, `MAPEO_INVALIDO`, `VALOR_INVALIDO`, `EMPLEADO_FUERA_DEL_LOTE`, `CARACTER_INVALIDO`, `CAMPO_OBLIGATORIO_VACIO`. Cada uno evita escribir un archivo que Holistor leería mal sin avisar.
-13. **`resumenControl`** devuelve las hojas que se pueden armar con (lote, config, trazas): Control, Cálculos, Totales, Hallazgos. **Diferencias** y **Metadatos** necesitan la emisión anterior y el usuario/fecha: las agrega `emision/` en D6.
+13. **`resumenControl`** devuelve las hojas que se pueden armar con (lote, config, trazas): Control, Cálculos, Totales, Hallazgos. **Diferencias** y **Metadatos** (Resuelto en D6: las agrega `emision/resumen.ts`, que arma las 6 hojas.) Necesitan la emisión anterior y el usuario/fecha: las agrega `emision/` en D6.
 
 14. **Legajo numérico:** si un esquema escribe el Legajo como celda numérica, un legajo con letras es bloqueante (`CARACTER_INVALIDO`); no se escribe una celda corrupta.
 15. **`traducirClavePersistida`** valida el patrón de clave canónica (`^[A-Z][A-Z0-9_]*$`), no que exista en un catálogo: hasta D3 el destino no tiene catálogo contra el cual validar.
@@ -48,6 +48,6 @@ Nota de seguridad: 0.18.5 tiene avisos conocidos (prototype pollution y ReDoS al
 
 ## Qué falta (otras etapas)
 
-- Alta pendiente sin resolver (D4), conflicto entre cálculo y carga manual (D5), aviso de conceptos que desaparecen (D6): necesitan datos que `LoteCanonico` todavía no trae.
+- Alta pendiente sin resolver (D4), conflicto entre cálculo y carga manual (D5), aviso de conceptos que desaparecen (resueltos en D6, ver `docs/LIQUIDACIONES_Y_EMISION.md`): necesitan datos que `LoteCanonico` todavía no trae.
 - Editor de esquemas y `esquema-desde-xlsx` (D7).
 - `lectorSalidas` (D4/D5/D8).

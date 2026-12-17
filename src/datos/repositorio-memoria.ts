@@ -2,8 +2,8 @@
 // fixture `ggm-referencia` y guarda lo que cambia (novedades, versiones, emisiones) en un almacén
 // (localStorage en el navegador, un Map en los tests). Si el almacén falla, el demo sigue en memoria.
 import type {
-  AliasCruce, AltaPendiente, AtributoEmpleado, BaseEmpleadoPeriodo, CambioNovedad, Empleado, EmisionRegistrada, FilaNovedadCanonica,
-  RepoCalculo, RepoConfig, RepoEmisiones, RepoNomina, RepoNovedades, RepoPlanilla, Reloj, ResolucionAlta, ResultadoGuardado,
+  Asignacion, AliasCruce, AltaPendiente, AtributoEmpleado, BaseEmpleadoPeriodo, CambioNovedad, Empleado, EmisionRegistrada, FilaNovedadCanonica, Liquidacion,
+  RepoCalculo, RepoConfig, RepoEmisiones, RepoLiquidaciones, RepoNomina, RepoNovedades, RepoPlanilla, Reloj, ResolucionAlta, ResultadoGuardado,
 } from '../../packages/nucleo/src/puertos'
 import type { MapeoConcepto } from '../../packages/nucleo/src/destinos/tipos'
 import type { EstadoPlanilla, EventoPlanilla } from '../../packages/nucleo/src/casa/planilla/tipos'
@@ -38,6 +38,9 @@ interface EstadoPersistido {
   bases?: BaseEmpleadoPeriodo[]
   archivosHistorico?: ArchivoHistorico[]
   eventosCalculo?: EventoCalculo[]
+  /** Liquidaciones y marcas que cambiaron desde el fixture (D6), por empresa|período. Ausente = rige el fixture. */
+  liquidaciones?: Record<string, Liquidacion[]>
+  asignaciones?: Record<string, Asignacion[]>
 }
 
 /** Corridas que se conservan por período: las descartadas más viejas se van, las aplicadas y el borrador no. */
@@ -47,7 +50,7 @@ const CLAVE_ESTADO = 'repositorio'
 const clavePeriodo = (companyId: string, periodo: string) => `${companyId}|${periodo}`
 const copiar = <T>(x: T): T => structuredClone(x)
 
-export interface RepositorioDemo extends RepoConfig, RepoNovedades, RepoNomina, RepoEmisiones, RepoCalculo, RepoPlanilla {
+export interface RepositorioDemo extends RepoConfig, RepoLiquidaciones, RepoNovedades, RepoNomina, RepoEmisiones, RepoCalculo, RepoPlanilla {
   readonly fixture: FixtureGgm
   /** Se pudo escribir la última vez en el almacén (false = el navegador lo bloquea; el demo sigue en memoria). */
   readonly persistente: boolean
@@ -76,6 +79,8 @@ function conCambios(estado: EstadoPersistido, c: string, p: string, cambios: Cam
     versiones: { ...estado.versiones, [clavePeriodo(c, p)]: (estado.versiones[clavePeriodo(c, p)] ?? 0) + 1 },
   }
 }
+
+const mismaAsignacion = (a: Asignacion, b: Asignacion) => a.liquidacionId === b.liquidacionId && a.employeeId === b.employeeId && a.concepto === b.concepto
 
 const conCorrida = (corridas: CorridaCalculo[], c: CorridaCalculo): CorridaCalculo[] => [...corridas.filter((x) => x.id !== c.id), copiar(c)]
 
@@ -109,6 +114,14 @@ export function crearRepositorio(fixture: FixtureGgm, reloj: Reloj, almacen: Alm
   }
   const version = (c: string, p: string) => `v${estado.versiones[clavePeriodo(c, p)] ?? 0}`
   const empleadosActuales = (): Empleado[] => estado.empleados ?? estado.planilla?.empleados ?? fixture.empleados
+  // Antes de que alguien toque las liquidaciones rige el fixture; después, lo guardado para esa empresa y período.
+  const liquidacionesActuales = (c: string, p: string): Liquidacion[] => estado.liquidaciones?.[clavePeriodo(c, p)] ?? fixture.liquidaciones.filter((l) => l.periodo === p)
+  const asignacionesActuales = (c: string, p: string): Asignacion[] => {
+    const guardadas = estado.asignaciones?.[clavePeriodo(c, p)]
+    if (guardadas) return guardadas
+    const ids = new Set(fixture.liquidaciones.filter((l) => l.periodo === p).map((l) => l.id))
+    return fixture.asignaciones.filter((a) => ids.has(a.liquidacionId))
+  }
   const basesActuales = (): BaseEmpleadoPeriodo[] => estado.bases ?? fixture.bases
 
   return {
@@ -134,10 +147,33 @@ export function crearRepositorio(fixture: FixtureGgm, reloj: Reloj, almacen: Alm
     async sucursales() { return copiar(fixture.sucursales) },
     async conceptos() { return copiar(fixture.conceptos) },
     async mapeos() { return copiar(estado.planilla?.mapeos ?? fixture.mapeos) },
-    async liquidaciones(_c, periodo) { return copiar(fixture.liquidaciones.filter((l) => l.periodo === periodo)) },
-    async asignaciones(_c, periodo) {
-      const ids = new Set(fixture.liquidaciones.filter((l) => l.periodo === periodo).map((l) => l.id))
-      return copiar(fixture.asignaciones.filter((a) => ids.has(a.liquidacionId)))
+    async liquidaciones(c, periodo) { return copiar(liquidacionesActuales(c, periodo)) },
+    async asignaciones(c, periodo) { return copiar(asignacionesActuales(c, periodo)) },
+
+    // RepoLiquidaciones
+    async guardarLiquidacion(l) {
+      const k = clavePeriodo(l.companyId, l.periodo)
+      const otras = liquidacionesActuales(l.companyId, l.periodo).filter((x) => x.id !== l.id)
+      estado = { ...estado, liquidaciones: { ...estado.liquidaciones, [k]: copiar([...otras, l].sort((a, b) => a.orden - b.orden)) }, asignaciones: { ...estado.asignaciones, [k]: copiar(asignacionesActuales(l.companyId, l.periodo)) } }
+      guardarEstado()
+    },
+    async quitarLiquidacion(c, periodo, id) {
+      // Las asignaciones quedan huérfanas a propósito: la emisión las devuelve a la Mensual con un aviso (ARCH §4.5).
+      const k = clavePeriodo(c, periodo)
+      estado = { ...estado, liquidaciones: { ...estado.liquidaciones, [k]: liquidacionesActuales(c, periodo).filter((x) => x.id !== id) }, asignaciones: { ...estado.asignaciones, [k]: copiar(asignacionesActuales(c, periodo)) } }
+      guardarEstado()
+    },
+    async marcarAsignacion(c, periodo, a) {
+      const k = clavePeriodo(c, periodo)
+      const actuales = asignacionesActuales(c, periodo)
+      if (actuales.some((x) => mismaAsignacion(x, a))) return
+      estado = { ...estado, liquidaciones: { ...estado.liquidaciones, [k]: copiar(liquidacionesActuales(c, periodo)) }, asignaciones: { ...estado.asignaciones, [k]: [...copiar(actuales), copiar(a)] } }
+      guardarEstado()
+    },
+    async desmarcarAsignacion(c, periodo, a) {
+      const k = clavePeriodo(c, periodo)
+      estado = { ...estado, liquidaciones: { ...estado.liquidaciones, [k]: copiar(liquidacionesActuales(c, periodo)) }, asignaciones: { ...estado.asignaciones, [k]: asignacionesActuales(c, periodo).filter((x) => !mismaAsignacion(x, a)) } }
+      guardarEstado()
     },
 
     // RepoNovedades
@@ -201,7 +237,8 @@ export function crearRepositorio(fixture: FixtureGgm, reloj: Reloj, almacen: Alm
       const nueva: EmisionRegistrada = { ...copiar(e), estado: 'vigente', creadaEn: e.creadaEn || reloj.ahora().toISOString() }
       estado = {
         ...estado,
-        emisiones: [...estado.emisiones.map((x) => (misma(x) && x.estado === 'vigente' ? { ...x, estado: 'reemplazado' as const } : x)), nueva],
+        // La reemplazada suelta el resumen (pesa y ya no es el vigente): conserva sus filas para el historial.
+        emisiones: [...estado.emisiones.map((x) => (misma(x) && x.estado === 'vigente' ? { ...x, estado: 'reemplazado' as const, resumen: undefined } : x)), nueva],
       }
       guardarEstado()
       return copiar(nueva)

@@ -9,7 +9,7 @@ Contratos: ARCH_CASAS_Y_DESTINOS §4.6 (nómina: altas y bajas), §4.2 (lo que t
 | `nomina/carga.ts` | `procesarCarga`: conocidos → cambios de novedad (solo los que difieren); desconocidos y ambiguos → alta pendiente **sin guardar sus novedades**; sin fila ≠ baja |
 | `nomina/altas.ts` | `resolverAlta`: dar de alta (legajo Holistor), asociar (aprende el cruce), descartar. `validarEgreso` para la baja explícita |
 | `nomina/s360-nomina.ts` | Lector de `S360_NOMINA` por encabezado y `cotejarNomina`. **No tiene salida de bajas** ni confirma altas |
-| `nomina/bloqueos.ts` | Una alta pendiente = hallazgo bloqueante `ALTA_PENDIENTE` (D6 lo suma a los del destino al emitir) |
+| `nomina/bloqueos.ts` | Una alta pendiente = hallazgo bloqueante `ALTA_PENDIENTE` (D6 lo suma a los del destino al emitir: `emision/servicio.ts`) |
 | `nomina/servicio.ts` | Casos de uso sobre los puertos: `cargarEntradaExcel`, `resolverAltaPendiente`, `registrarBaja` |
 | `destinos/comun/xlsx-io.ts` | `leerXlsxAcotado` + `LIMITES_LECTURA` |
 | `puertos/tipos.ts` | `AltaPendiente` ampliada, `AliasCruce`, `ResolucionAlta`; `RepoNomina` suma `cruces`, `guardarAltasPendientes`, `aplicarResolucionAlta`, `registrarEgreso` |
@@ -45,6 +45,5 @@ Límite que queda: SheetJS igual descomprime y parsea el XML del libro, así que
 
 ## Qué queda para otras etapas
 
-- Marcar un empleado o una celda para otra liquidación en la grilla, y la invariante de asignaciones: D6.
-- Que la emisión consuma `hallazgosAltasPendientes` junto con los hallazgos del destino: D6.
+- (Resuelto en D6) Marcar empleado o celda para otra liquidación en la grilla, el invariante de asignaciones y que la emisión consuma `hallazgosAltasPendientes`: ver `docs/LIQUIDACIONES_Y_EMISION.md`.
 - Un empleado dado de alta que todavía no tiene atributos para el cálculo: D5 (variable faltante).

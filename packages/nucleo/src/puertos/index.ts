@@ -6,5 +6,5 @@ export { azarSemilla } from './azar'
 export type {
   Casa, Empresa, Sucursal, ConceptoCanonico, Empleado, AtributoEmpleado, FilaNovedadCanonica,
   CambioNovedad, ResultadoGuardado, Liquidacion, Asignacion, TablaValor, BaseEmpleadoPeriodo,
-  EmisionRegistrada, AltaPendiente, AliasCruce, ResolucionAlta, RepoConfig, RepoNovedades, RepoNomina, RepoEmisiones, RepoCalculo, RepoPlanilla,
+  EmisionRegistrada, FilaEmitida, RepoLiquidaciones, AltaPendiente, AliasCruce, ResolucionAlta, RepoConfig, RepoNovedades, RepoNomina, RepoEmisiones, RepoCalculo, RepoPlanilla,
 } from './tipos'

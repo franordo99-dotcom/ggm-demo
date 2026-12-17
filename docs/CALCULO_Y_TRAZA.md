@@ -46,6 +46,6 @@ Formato es-AR (punto de miles, coma decimal). Lo ambiguo no se adivina y queda c
 - `grabarHistorico` graba archivo por archivo (sin transacción global) y reemplaza todas las bases del período.
 - El motor relanza errores que no sean de evaluación (p. ej. una tabla corrupta); la pantalla los atrapa y los muestra.
 
-## Para D6
+## Para D6 (hecho: ver `docs/LIQUIDACIONES_Y_EMISION.md`)
 - Sumar a la emisión los bloqueos de cálculo y `hallazgosAltasPendientes`.
 - La hoja «Cálculos» del resumen puede usar `describirTraza`.

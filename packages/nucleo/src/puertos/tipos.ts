@@ -1,6 +1,6 @@
 // Tipos de dominio que cruzan los puertos (DEMO_SPEC §2.2). En estudio360 los puertos se
 // implementan con Supabase (M4–M8); en el boceto, con el repositorio en memoria de src/datos/.
-import type { MapeoConcepto, UnidadEmision } from '../destinos/tipos'
+import type { MapeoConcepto, TablaPlana, UnidadEmision } from '../destinos/tipos'
 import type { EstadoPlanilla, EventoPlanilla } from '../casa/planilla/tipos'
 import type { ArchivoHistorico, CorridaCalculo, EventoCalculo, ImportacionResultado, ParametrosCalculo, ReglaCalculo } from '../calculo/tipos'
 
@@ -102,6 +102,16 @@ export interface BaseEmpleadoPeriodo {
   archivoSha256?: string
 }
 
+/** Una fila de lo que se emitió (legajo × concepto): sirve para el diff de la reemisión (ARCH §4.5). Valor en texto decimal. */
+export interface FilaEmitida {
+  employeeId: string
+  legajo: string
+  concepto: string // canónico
+  codigo: string // código de Holistor
+  campo: string
+  valor: string
+}
+
 export interface EmisionRegistrada {
   id: string
   unidad: UnidadEmision
@@ -109,6 +119,16 @@ export interface EmisionRegistrada {
   nombreArchivo: string
   sha256: string
   creadaEn: string // ISO, viene del Reloj inyectado
+  /** Número de emisión de la unidad (1, 2, ...). Ausente en emisiones registradas antes de D6. */
+  version?: number
+  usuario?: string
+  reproceso?: 'avisar' | 'emitir_en_cero' | 'instruir_borrado'
+  /** Lo que se emitió, para comparar la reemisión. */
+  filas?: FilaEmitida[]
+  /** Desaparecidos que esta emisión NO resolvió (políticas avisar e instruir_borrado): siguen cargados en Holistor y la próxima emisión los vuelve a avisar. */
+  arrastrados?: FilaEmitida[]
+  /** Hojas del resumen de control; solo se conservan en la emisión vigente (las reemplazadas lo sueltan). */
+  resumen?: Array<{ nombre: string; tabla: TablaPlana }>
 }
 
 /** Un desconocido del Excel de entrada: la fila de origen queda guardada y las novedades NO se guardan hasta resolverlo (ADR-015). */
@@ -154,6 +174,17 @@ export interface RepoConfig {
   mapeos(companyId: string): Promise<MapeoConcepto[]>
   liquidaciones(companyId: string, periodo: string): Promise<Liquidacion[]>
   asignaciones(companyId: string, periodo: string): Promise<Asignacion[]>
+}
+
+/** Liquidaciones del período y qué se marca para otra liquidación (ARCH §4.5). Escribe lo que `RepoConfig` solo lee. */
+export interface RepoLiquidaciones {
+  /** Upsert por id. La Mensual de orden 1 se crea sola con el primer guardado del período. */
+  guardarLiquidacion(l: Liquidacion): Promise<void>
+  /** No borra las asignaciones: quedan huérfanas y la emisión las devuelve a la Mensual con un aviso. */
+  quitarLiquidacion(companyId: string, periodo: string, liquidacionId: string): Promise<void>
+  /** Idempotente: la misma marca dos veces es una. */
+  marcarAsignacion(companyId: string, periodo: string, a: Asignacion): Promise<void>
+  desmarcarAsignacion(companyId: string, periodo: string, a: Asignacion): Promise<void>
 }
 
 export interface RepoNovedades {

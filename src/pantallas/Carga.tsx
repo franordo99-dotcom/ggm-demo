@@ -3,6 +3,7 @@ import { AlertTriangle, FileUp, Save, Upload } from 'lucide-react'
 import { fixture, puertosNomina, repo } from '../datos/store'
 import { guardar, leer } from '../datos/persistencia'
 import { useNomina } from '../datos/useNomina'
+import { useContextoEmision } from '../datos/useEmision'
 import { hrefDe } from '../router'
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
@@ -10,7 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../co
 import { columnasPlantilla } from '../../packages/nucleo/src/destinos/holistor'
 import { LIMITES_LECTURA, escribirTablas } from '../../packages/nucleo/src/destinos/comun/xlsx-io'
 import { activoEn, cargarEntradaExcel, type AliasEntrada, type AvisoCarga, type ResultadoCargaExcel } from '../../packages/nucleo/src/nomina'
-import type { CambioNovedad } from '../../packages/nucleo/src/puertos'
+import type { Asignacion, CambioNovedad } from '../../packages/nucleo/src/puertos'
 
 const FILAS_TABLA = 25
 const CLAVE_ALIAS = 'alias-entrada'
@@ -19,6 +20,9 @@ const lista = (s: string) => s.split(',').map((x) => x.trim()).filter((x) => x !
 
 export function Carga() {
   const d = useNomina()
+  const ctxEmision = useContextoEmision()
+  const [destinoMarca, setDestinoMarca] = useState('')
+  const [modoMarca, setModoMarca] = useState(false)
   const [sucursal, setSucursal] = useState('')
   const [busqueda, setBusqueda] = useState('')
   const [mostrar, setMostrar] = useState(FILAS_TABLA)
@@ -39,6 +43,26 @@ export function Carga() {
       .filter((e) => activoEn(e, fixture.periodo) && (!sucursal || e.sucursal === sucursal) && (q === '' || e.apellidoNombre.toLowerCase().includes(q) || (e.legajoDestino ?? '').includes(q)))
       .sort((a, b) => a.legajoInterno.localeCompare(b.legajoInterno))
   }, [d.empleados, sucursal, busqueda])
+
+  // Marcas para otra liquidación (D6): una celda (empleado + concepto) o el empleado entero.
+  const otras = (ctxEmision?.liquidaciones ?? []).filter((l) => l.id !== ctxEmision?.reparto.mensualId)
+  const validas = new Set(otras.map((l) => l.id))
+  const marcas = (ctxEmision?.asignaciones ?? []).filter((a) => validas.has(a.liquidacionId))
+  const destinoCelda = (id: string, c: string) => marcas.find((a) => a.employeeId === id && (a.concepto === c || a.concepto === null))?.liquidacionId
+  const destinoEmpleado = (id: string) => marcas.find((a) => a.employeeId === id && a.concepto === null)?.liquidacionId ?? ''
+  const etiquetaLiq = (id: string) => otras.find((l) => l.id === id)?.descripcion ?? id
+  const destinoActivo = otras.find((l) => l.id === destinoMarca) ? destinoMarca : otras[0]?.id ?? ''
+  async function alternarMarca(id: string, c: string) {
+    if (!destinoActivo) return
+    const a: Asignacion = { liquidacionId: destinoActivo, employeeId: id, concepto: c }
+    if (marcas.some((x) => x.liquidacionId === a.liquidacionId && x.employeeId === id && x.concepto === c)) await repo.desmarcarAsignacion(fixture.empresa.id, fixture.periodo, a)
+    else await repo.marcarAsignacion(fixture.empresa.id, fixture.periodo, a)
+  }
+  async function marcarEmpleado(id: string, liquidacionId: string) {
+    const previas = marcas.filter((a) => a.employeeId === id && a.concepto === null)
+    for (const a of previas) await repo.desmarcarAsignacion(fixture.empresa.id, fixture.periodo, a)
+    if (liquidacionId) await repo.marcarAsignacion(fixture.empresa.id, fixture.periodo, { liquidacionId, employeeId: id, concepto: null })
+  }
 
   const clave = (id: string, c: string) => `${id}|${c}`
   const textoCelda = (id: string, c: string) => editadas[clave(id, c)] ?? (valores.get(clave(id, c)) !== undefined ? String(valores.get(clave(id, c))) : '')
@@ -176,6 +200,15 @@ export function Carga() {
               <span className="block font-medium">Buscar</span>
               <input aria-label="Buscar empleado" value={busqueda} onChange={(e) => { setBusqueda(e.target.value); setMostrar(FILAS_TABLA) }} placeholder="Nombre o legajo" className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm" />
             </label>
+            <div className="space-y-1 text-xs text-slate-600">
+              <span className="block font-medium">Marcar para otra liquidación</span>
+              <div className="flex items-center gap-2">
+                <select aria-label="Liquidación a marcar" value={destinoActivo} onChange={(e) => setDestinoMarca(e.target.value)} className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm" disabled={otras.length === 0}>
+                  {otras.map((l) => <option key={l.id} value={l.id}>{l.descripcion}</option>)}
+                </select>
+                <Button variant={modoMarca ? 'default' : 'outline'} size="sm" aria-pressed={modoMarca} disabled={otras.length === 0} onClick={() => setModoMarca((m) => !m)}>{modoMarca ? 'Marcando celdas…' : 'Marcar celdas'}</Button>
+              </div>
+            </div>
             <div className="ml-auto flex items-center gap-2">
               {Object.keys(editadas).length > 0 && (
                 <>
@@ -196,6 +229,7 @@ export function Carga() {
                   <th className="px-2 py-1.5 font-medium">Legajo</th>
                   <th className="px-2 py-1.5 font-medium">Apellido y Nombre</th>
                   <th className="px-2 py-1.5 font-medium">Suc.</th>
+                  <th className="px-2 py-1.5 font-medium" title="Todo el empleado a otra liquidación (Liq. final, Vacaciones…)">Liq.</th>
                   {columnas.map((c) => <th key={c.concepto} className="px-2 py-1.5 font-medium whitespace-nowrap">{c.etiqueta}</th>)}
                 </tr>
               </thead>
@@ -208,18 +242,27 @@ export function Carga() {
                       {!conNovedades.has(e.id) && <Badge variant="ambar" className="ml-2" title="Sin novedades este mes. No es una baja: sigue activo.">Sin novedades · activo</Badge>}
                     </td>
                     <td className="px-2 py-1">{e.sucursal}</td>
+                    <td className="px-1 py-0.5">
+                      <select aria-label={`Liquidación de ${e.apellidoNombre}`} value={destinoEmpleado(e.id)} onChange={(ev) => void marcarEmpleado(e.id, ev.target.value)} className={`rounded border px-1 py-1 ${destinoEmpleado(e.id) ? 'border-indigo-300 bg-indigo-50 text-indigo-800' : 'border-transparent bg-transparent text-slate-500'}`}>
+                        <option value="">Mensual</option>
+                        {otras.map((l) => <option key={l.id} value={l.id}>{l.descripcion}</option>)}
+                      </select>
+                    </td>
                     {columnas.map((c) => {
                       const k = clave(e.id, c.concepto)
                       const sucia = k in editadas
+                      const marca = destinoCelda(e.id, c.concepto)
                       return (
-                        <td key={c.concepto} className="px-1 py-0.5">
+                        <td key={c.concepto} className={`px-1 py-0.5 ${marca ? 'bg-indigo-50' : ''} ${modoMarca ? 'cursor-pointer' : ''}`} onClick={modoMarca ? () => void alternarMarca(e.id, c.concepto) : undefined} title={marca ? `Va a ${etiquetaLiq(marca)}` : undefined}>
                           <input
                             aria-label={`${e.apellidoNombre} · ${c.etiqueta}`}
                             inputMode="decimal"
                             value={textoCelda(e.id, c.concepto)}
+                            readOnly={modoMarca}
                             onChange={(ev) => editar(e.id, c.concepto, ev.target.value)}
-                            className={`w-20 rounded border px-1.5 py-1 text-right tabular-nums ${sucia ? 'border-amber-400 bg-amber-50' : 'border-transparent bg-transparent hover:border-slate-200'}`}
+                            className={`w-20 rounded border px-1.5 py-1 text-right tabular-nums ${sucia ? 'border-amber-400 bg-amber-50' : marca ? 'border-indigo-300 bg-transparent' : 'border-transparent bg-transparent hover:border-slate-200'} ${modoMarca ? 'pointer-events-none' : ''}`}
                           />
+                          {marca && <span className="block text-right text-[9px] leading-none text-indigo-700">→ {etiquetaLiq(marca)}</span>}
                         </td>
                       )
                     })}
@@ -231,7 +274,7 @@ export function Carga() {
           {filas.length > mostrar && (
             <Button variant="outline" size="sm" onClick={() => setMostrar((m) => m + FILAS_TABLA)}>Mostrar más ({filas.length - mostrar} restantes)</Button>
           )}
-          <p className="text-xs text-slate-500">Marcar un empleado o una celda para otra liquidación (Vacaciones, Liq. final) llega con las liquidaciones, en D6.</p>
+          <p className="text-xs text-slate-500">Las celdas en violeta van a otra liquidación; el resto va a la Mensual. Con «Marcar celdas» un clic marca o desmarca la celda para la liquidación elegida; la columna «Liq.» manda al empleado entero. El detalle está en <a className="text-amber-700 underline" href={hrefDe('/liquidaciones')}>Liquidaciones</a>.</p>
         </CardContent>
       </Card>
     </div>

@@ -274,7 +274,7 @@ function VistaTxt({ bytes, esquema }: { bytes: Uint8Array; esquema: EsquemaDesti
 function VistaControl({ tabla }: { tabla: TablaPlana }) {
   return (
     <div className="space-y-1 overflow-x-auto">
-      <p className="text-xs text-slate-500">Hoja "Control" del resumen de control (ARCH §4.7): qué se emitió por legajo y concepto. Las hojas Diferencias y Metadatos las suma la emisión en D6.</p>
+      <p className="text-xs text-slate-500">Hoja "Control" del resumen de control (ARCH §4.7): qué se emitió por legajo y concepto. Las 6 hojas completas se generan en Emisión en D6.</p>
       <table className="w-full text-left text-xs">
         <thead className="text-slate-500"><tr>{tabla.encabezados.map((h) => <th key={h} className="px-2 py-1 font-medium whitespace-nowrap">{h}</th>)}</tr></thead>
         <tbody className="divide-y divide-slate-100">
