@@ -338,6 +338,7 @@ function validarLlamada(n: Extract<Nodo, { t: 'llamada' }>): Nodo {
 
 /** Parsea una expresión. Nunca ejecuta nada: devuelve el árbol o el primer error con su posición. */
 export function parsear(texto: string): ResultadoParseo {
+  if (typeof texto !== 'string') return { ok: false, error: { mensaje: 'La fórmula tiene que ser un texto.', posicion: 0 } }
   try {
     const ast = new Parser(tokenizar(texto)).parsearTodo()
     return { ok: true, ast }

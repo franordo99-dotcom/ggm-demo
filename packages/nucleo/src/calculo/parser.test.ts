@@ -120,3 +120,10 @@ test('entradas hostiles: ninguna ejecuta ni lanza (el parser siempre devuelve ok
     assert.ok(!r.ok, t)
   }
 })
+
+test('una entrada que no es texto (p. ej. null desde localStorage corrupto) es un error de parseo, no una excepción', () => {
+  for (const x of [null, undefined, 5, {}]) {
+    const r = parsear(x as unknown as string)
+    assert.ok(!r.ok && /texto/.test(r.error.mensaje))
+  }
+})

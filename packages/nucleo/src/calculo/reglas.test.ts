@@ -76,6 +76,16 @@ test('reglasVigentes: la versión más alta con vigencia ≤ período, y solo si
   assert.ok(!reglasVigentes([...REGLAS_GGM, { ...v2, activa: false }], '2026-12').some((x) => x.clave === 'HE50_IMPORTE'))
 })
 
+test('reglasVigentes: manda la vigencia, no el número de versión (una versión retroactiva no pisa a la posterior)', () => {
+  const base = REGLAS_GGM[0]
+  const v1 = { ...base, version: 1, vigenteDesde: '2026-01', expresion: 'emp.remuneracion' }
+  const v2 = { ...base, version: 2, vigenteDesde: '2026-06', expresion: 'emp.remuneracion * 2' }
+  const v3 = { ...base, version: 3, vigenteDesde: '2026-03', expresion: 'emp.remuneracion * 3' }
+  assert.equal(reglasVigentes([v1, v2, v3], '2026-12').find((x) => x.clave === base.clave)!.version, 2)
+  assert.equal(reglasVigentes([v1, v2, v3], '2026-04').find((x) => x.clave === base.clave)!.version, 3)
+  assert.equal(reglasVigentes([v1, { ...v2, vigenteDesde: '2026-01' }], '2026-12').find((x) => x.clave === base.clave)!.version, 2, 'a igual vigencia, la versión más alta')
+})
+
 test('ordenarReglas: LLEGADAS_TARDE va después de VALOR_DIA; ciclo y huérfana son errores de configuración', () => {
   const o = ordenarReglas([...REGLAS_GGM].reverse())
   assert.ok(o.ok)

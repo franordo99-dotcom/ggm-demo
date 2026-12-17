@@ -238,6 +238,8 @@ export function crearRepositorio(fixture: FixtureGgm, reloj: Reloj, almacen: Alm
       const { companyId: c, periodo: p } = r.corrida
       const actual = version(c, p)
       if (actual !== r.versionLeida) return { ok: false, motivo: 'version_desactualizada', versionActual: actual }
+      const guardada = (estado.corridas ?? []).find((x) => x.id === r.corrida.id)
+      if (guardada && guardada.estado !== 'borrador') return { ok: false, motivo: 'cambios_invalidos', detalle: `La corrida ${guardada.id} ya está ${guardada.estado}.` }
       // Todo o nada: novedades, corrida y evento se arman juntos y se guardan una sola vez.
       let nuevo: EstadoPersistido = { ...estado, corridas: acotarCorridas(conCorrida(estado.corridas ?? [], r.corrida)), eventosCalculo: [...(estado.eventosCalculo ?? []), copiar(r.evento)] }
       if (r.cambios.length > 0) nuevo = conCambios(nuevo, c, p, r.cambios)

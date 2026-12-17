@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { planificarAplicacion } from './conflictos'
+import { detectarConflictos, planificarAplicacion } from './conflictos'
 import type { AplicacionCorrida, Bloqueo, CorridaCalculo, ResultadoRegla } from './tipos'
 import type { FilaNovedadCanonica } from '../puertos/tipos'
 
@@ -62,4 +62,26 @@ test('retira lo que la corrida anterior escribió y esta ya no calcula, salvo qu
 test('solo se aplica un borrador', () => {
   const p = planificarAplicacion({ corrida: corrida({ estado: 'aplicada' }), novedades: [], ultimaAplicada: null, parcial: false })
   assert.ok(!p.ok && p.motivo === 'estado')
+})
+
+test('aplicar total → aplicar parcial → recalcular: lo escrito antes a un empleado bloqueado no se vuelve un conflicto falso', () => {
+  // Corrida 1: A y B, todo aplicado.
+  const p1 = planificarAplicacion({ corrida: corrida({ resultados: [res('A', 10), res('B', 20)] }), novedades: [], ultimaAplicada: null, parcial: false })
+  assert.ok(p1.ok)
+  const nov1 = [nov('A', 'HE_50_IMP', 10, 'calculo'), nov('B', 'HE_50_IMP', 20, 'calculo')]
+  // Corrida 2: B queda bloqueado; se aplica solo lo calculable.
+  const p2 = planificarAplicacion({ corrida: corrida({ id: 'c2', resultados: [res('A', 11)], bloqueos: [bloqueo('B')] }), novedades: nov1, ultimaAplicada: aplicacionCon(p1.escritos), parcial: true })
+  assert.ok(p2.ok)
+  assert.deepEqual(p2.escritos.map((x) => x.employeeId).sort(), ['A', 'B'], 'B sigue siendo «de cálculo»')
+  assert.equal(p2.cambios.some((x) => x.employeeId === 'B'), false, 'y no se toca su valor')
+  // Corrida 3: B se desbloquea con otro valor: se actualiza, no es conflicto.
+  const nov2 = [nov('A', 'HE_50_IMP', 11, 'calculo'), nov('B', 'HE_50_IMP', 20, 'calculo')]
+  assert.deepEqual(detectarConflictos([res('A', 11), res('B', 25)], nov2, aplicacionCon(p2.escritos)), [])
+})
+
+test('un empleado bloqueado en la parcial conserva su importe anterior aunque la corrida siguiente ya no lo calcule: se retira', () => {
+  const ant = aplicacionCon([{ employeeId: 'B', concepto: 'HE_50_IMP', valor: 20, trazaId: 't|B' }])
+  const p = planificarAplicacion({ corrida: corrida({ resultados: [res('A', 1)] }), novedades: [nov('B', 'HE_50_IMP', 20, 'calculo')], ultimaAplicada: ant, parcial: false })
+  assert.ok(p.ok)
+  assert.deepEqual(p.retirados.map((x) => x.employeeId), ['B'])
 })

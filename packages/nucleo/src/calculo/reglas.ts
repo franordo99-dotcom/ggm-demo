@@ -139,13 +139,13 @@ export function validarRegla(r: ReglaCalculo, cat: CatalogoValidacion): ErrorReg
   return errores
 }
 
-/** Reglas que están en efecto en el período: por clave, la versión más alta con vigencia ≤ período, si está activa. */
+/** Reglas que están en efecto en el período: por clave, la de `vigenteDesde` más reciente ≤ período (a igual vigencia, la versión más alta), si está activa. */
 export function reglasVigentes(reglas: ReglaCalculo[], periodo: string): ReglaCalculo[] {
   const porClave = new Map<string, ReglaCalculo>()
   for (const r of reglas) {
     if (r.vigenteDesde > periodo) continue
     const previa = porClave.get(r.clave)
-    if (!previa || r.version > previa.version) porClave.set(r.clave, r)
+    if (!previa || r.vigenteDesde > previa.vigenteDesde || (r.vigenteDesde === previa.vigenteDesde && r.version > previa.version)) porClave.set(r.clave, r)
   }
   return [...porClave.values()].filter((r) => r.activa).sort((a, b) => a.clave.localeCompare(b.clave))
 }

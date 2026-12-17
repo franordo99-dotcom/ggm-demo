@@ -62,10 +62,18 @@ export function numeroDeCelda(c: Celda): { tipo: 'vacio' } | { tipo: 'numero'; v
   const t = c.trim().replace(/\s/g, '')
   if (t === '') return { tipo: 'vacio' }
   if (!/^-?[\d.,]+$/.test(t) || !/\d/.test(t)) return { tipo: 'invalido', texto: c }
+  // Formato es-AR: punto de miles, coma decimal. Lo ambiguo (que podría leerse con otra convención y cambiar el importe
+  // por 1000) no se adivina: queda inválido y el lector lo avisa.
   let limpio = t
-  if (t.includes(',') && t.includes('.')) limpio = t.replace(/\./g, '').replace(',', '.')
-  else if (t.includes(',')) limpio = t.replace(',', '.')
-  else if ((t.match(/\./g) ?? []).length > 1) return { tipo: 'invalido', texto: c }
+  if (t.includes(',') && t.includes('.')) {
+    if (t.lastIndexOf('.') > t.lastIndexOf(',') || !/^-?\d{1,3}(\.\d{3})*,\d+$/.test(t)) return { tipo: 'invalido', texto: c }
+    limpio = t.replace(/\./g, '').replace(',', '.')
+  } else if (t.includes(',')) {
+    if (!/^-?\d+,\d+$/.test(t) || /^-?\d{1,3},\d{3}$/.test(t)) return { tipo: 'invalido', texto: c }
+    limpio = t.replace(',', '.')
+  } else if (t.includes('.')) {
+    if (!/^-?\d+\.\d+$/.test(t) || /^-?\d{1,3}\.\d{3}$/.test(t)) return { tipo: 'invalido', texto: c }
+  }
   const n = Number(limpio)
   return Number.isFinite(n) ? { tipo: 'numero', valor: n } : { tipo: 'invalido', texto: c }
 }

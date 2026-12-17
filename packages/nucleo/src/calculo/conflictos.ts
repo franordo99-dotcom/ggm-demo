@@ -75,6 +75,12 @@ export function planificarAplicacion({ corrida, novedades, ultimaAplicada, parci
     escritos.push({ employeeId: r.employeeId, concepto: r.conceptoSalida, valor: r.valor, trazaId: r.trazaId })
   }
 
+  // Aplicación parcial: los empleados bloqueados no se tocan, y lo que la corrida anterior les escribió sigue siendo
+  // «de cálculo» (si no, en la próxima corrida su valor se vería como carga manual y daría un conflicto falso).
+  for (const x of ultimaAplicada?.escritos ?? []) {
+    if (excluidos.has(x.employeeId)) escritos.push(x)
+  }
+
   // Lo que la corrida anterior escribió y esta ya no calcula (cambió la condición, se quitó la novedad) se retira,
   // salvo que alguien lo haya tocado a mano desde entonces.
   const retirados: AplicacionCorrida['retirados'] = []

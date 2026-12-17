@@ -18,6 +18,14 @@ test('numeroDeCelda: números, textos con coma o punto, vacíos e inválidos', (
   assert.equal(numeroDeCelda('1.2.3').tipo, 'invalido')
 })
 
+test('numeroDeCelda: lo ambiguo no se adivina (un 1.234 leído como 1,234 cambiaría el importe por mil)', () => {
+  for (const t of ['1,234.50', '1.234', '1,234', '1.234.567', '12,34,56', '1.234,5,6']) assert.equal(numeroDeCelda(t).tipo, 'invalido', t)
+  assert.deepEqual(numeroDeCelda('1234,5'), { tipo: 'numero', valor: 1234.5 })
+  assert.deepEqual(numeroDeCelda('1.234.567,89'), { tipo: 'numero', valor: 1234567.89 })
+  assert.deepEqual(numeroDeCelda('0.5'), { tipo: 'numero', valor: 0.5 })
+  assert.deepEqual(numeroDeCelda('-12,50'), { tipo: 'numero', valor: -12.5 })
+})
+
 test('letraDeColumna', () => {
   assert.deepEqual([0, 1, 25, 26, 27, 701, 702].map(letraDeColumna), ['A', 'B', 'Z', 'AA', 'AB', 'ZZ', 'AAA'])
 })

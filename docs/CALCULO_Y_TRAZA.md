@@ -10,7 +10,7 @@ Spec: ARCH §4.4, DEMO_SPEC §3 y §4 (D5). Código: `packages/nucleo/src/calcul
 - Aritmética con `decimal.js` (precisión 30, half up). Cada regla redondea su resultado (`half_up | half_even | abajo`); `calc.X` usa el resultado **ya redondeado**.
 
 ## Reglas y versiones
-- Cada edición, activación o desactivación crea una **versión nueva**; la vigente es la mayor con `vigenteDesde ≤ período` y activa. La traza guarda regla + versión.
+- Cada edición, activación o desactivación crea una **versión nueva**; la vigente es la de `vigenteDesde` más reciente ≤ período (a igual vigencia, la versión más alta) y activa: una versión retroactiva no pisa a una posterior. La traza guarda regla + versión.
 - Se validan al guardar (sintaxis, tipos, nombres, ciclos). Orden topológico; ciclo o `calc.X` inexistente = error de configuración (`CICLO_REGLAS`, `REGLA_INEXISTENTE`, `REGLA_INVALIDA`). Desactivar una regla que otras usan se rechaza.
 - Reglas de ejemplo (`REGLAS_GGM`, vigentes desde 2026-12): HE50_IMPORTE, LLEGADAS_TARDE, VAC_COMERCIO, VAC_CAMIONEROS, y dos auxiliares sin salida (VALOR_DIA, BASICO_MES). **Los divisores son de ejemplo**: el de camioneros (30) es provisional hasta resolver P-10 con el estudio.
 
@@ -35,6 +35,16 @@ Spec: ARCH §4.4, DEMO_SPEC §3 y §4 (D5). Código: `packages/nucleo/src/calcul
 ## `importar_resultado`
 - Mientras una regla no sea fórmula, el importe puede venir del Excel de la calculadora del estudio. Traza: archivo, sha256, hoja, fila, celda. Entra por el mismo borrador y con los mismos conflictos.
 - xlsx 0.18.5 (0.20.3 está bloqueado en el sandbox): ver riesgo en `docs/CARGA_Y_ALTAS.md`.
+
+## Lectura de números de Excel
+Formato es-AR (punto de miles, coma decimal). Lo ambiguo no se adivina y queda como celda inválida con aviso: `1.234`, `1,234`, `1,234.50` (podrían leerse con otra convención y cambiar el importe por mil). Se acepta `1234,5`, `1.234,50`, `0.5`.
+
+## Límites conocidos (deuda declarada)
+- Rendimiento: el motor busca atributos y bases por recorrido (O(empleados × atributos/bases)); con 38 empleados no importa. Antes de traspasar a `estudio360` (M6) hay que indexar por `employeeId` y clave y medir con 7k y 70k.
+- Sin tope de magnitud en resultados (un número enorme llegaría a `Infinity` al guardar la novedad).
+- Una división por cero con literales (`x / (1-1)`) se guarda y bloquea recién al calcular.
+- `grabarHistorico` graba archivo por archivo (sin transacción global) y reemplaza todas las bases del período.
+- El motor relanza errores que no sean de evaluación (p. ej. una tabla corrupta); la pantalla los atrapa y los muestra.
 
 ## Para D6
 - Sumar a la emisión los bloqueos de cálculo y `hallazgosAltasPendientes`.

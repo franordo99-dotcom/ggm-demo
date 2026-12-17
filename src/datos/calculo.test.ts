@@ -349,3 +349,16 @@ test('se conservan como mucho 10 corridas por período: se van las descartadas m
   assert.ok(corridas.some((c) => c.id === primera.id && c.estado === 'aplicada'))
   assert.equal(corridas.filter((c) => c.estado === 'borrador').length, 1)
 })
+
+test('el repositorio no aplica dos veces la misma corrida (aunque las novedades no hayan cambiado de versión)', async () => {
+  const { repo, p } = nuevo()
+  const c = await borrador(p)
+  const v = await repo.versionDelPeriodo(C, P)
+  const aplicada = { ...c, estado: 'aplicada' as const, aplicacion: { en: 'x', usuario, parcial: false, escritos: [], retirados: [], excluidosPorBloqueo: [] } }
+  const ev = { tipo: 'calculo_aplicado' as const, companyId: C, periodo: P, corridaId: c.id, usuario, en: 'x', detalle: 'x' }
+  const primera = await repo.aplicarCorrida({ corrida: aplicada, cambios: [], versionLeida: v, evento: ev })
+  assert.ok(primera.ok)
+  const segunda = await repo.aplicarCorrida({ corrida: aplicada, cambios: [], versionLeida: v, evento: ev })
+  assert.ok(!segunda.ok && segunda.motivo === 'cambios_invalidos')
+  assert.equal((await repo.eventosCalculo(C)).filter((e) => e.tipo === 'calculo_aplicado').length, 1)
+})
