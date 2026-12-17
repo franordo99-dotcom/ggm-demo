@@ -1,6 +1,7 @@
 // Tipos de dominio que cruzan los puertos (DEMO_SPEC §2.2). En estudio360 los puertos se
 // implementan con Supabase (M4–M8); en el boceto, con el repositorio en memoria de src/datos/.
 import type { MapeoConcepto, TablaPlana, UnidadEmision } from '../destinos/tipos'
+import type { EsquemaConNombre } from '../destinos/comun/esquema-version'
 import type { EstadoPlanilla, EventoPlanilla } from '../casa/planilla/tipos'
 import type { ArchivoHistorico, CorridaCalculo, EventoCalculo, ImportacionResultado, ParametrosCalculo, ReglaCalculo } from '../calculo/tipos'
 
@@ -252,4 +253,28 @@ export interface RepoPlanilla {
   /** Guarda el estado que dejó una importación confirmada (mapeos, legajos de Holistor, atributos) y su evento. */
   aplicarPlanilla(companyId: string, estado: EstadoPlanilla, evento: EventoPlanilla): Promise<void>
   eventosPlanilla(companyId: string): Promise<EventoPlanilla[]>
+}
+
+/** Quién creó una versión de esquema y qué cambió respecto de la anterior (las semillas no tienen registro). */
+export interface RegistroVersionEsquema {
+  nombre: string
+  version: number
+  creadoEn: string
+  usuario: string
+  cambios: string[]
+}
+
+export type ResultadoEsquema =
+  | { ok: true }
+  | { ok: false; motivo: 'version_no_consecutiva'; versionVigente: number }
+
+export interface RepoEsquemas {
+  /** Todas las versiones de todos los esquemas (las semillas de Holistor y las creadas). */
+  esquemas(): Promise<EsquemaConNombre[]>
+  /**
+   * Agrega una versión. Nunca modifica una existente: la versión tiene que ser la siguiente a la mayor del nombre
+   * (o 1 si es un nombre nuevo); si no, no guarda nada.
+   */
+  guardarVersionEsquema(e: EsquemaConNombre, registro: Omit<RegistroVersionEsquema, 'nombre' | 'version'>): Promise<ResultadoEsquema>
+  registrosEsquema(): Promise<RegistroVersionEsquema[]>
 }

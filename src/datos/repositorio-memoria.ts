@@ -3,12 +3,14 @@
 // (localStorage en el navegador, un Map en los tests). Si el almacén falla, el demo sigue en memoria.
 import type {
   Asignacion, AliasCruce, AltaPendiente, AtributoEmpleado, BaseEmpleadoPeriodo, CambioNovedad, Empleado, EmisionRegistrada, FilaNovedadCanonica, Liquidacion,
-  RepoCalculo, RepoConfig, RepoEmisiones, RepoLiquidaciones, RepoNomina, RepoNovedades, RepoPlanilla, Reloj, ResolucionAlta, ResultadoGuardado,
+  RepoCalculo, RepoConfig, RepoEmisiones, RepoEsquemas, RepoLiquidaciones, RepoNomina, RepoNovedades, RepoPlanilla, Reloj, ResolucionAlta, ResultadoGuardado, RegistroVersionEsquema,
 } from '../../packages/nucleo/src/puertos'
 import type { MapeoConcepto } from '../../packages/nucleo/src/destinos/tipos'
 import type { EstadoPlanilla, EventoPlanilla } from '../../packages/nucleo/src/casa/planilla/tipos'
 import { aplicarEstadoPlanilla } from '../../packages/nucleo/src/casa/planilla/estado'
 import type { FixtureGgm } from '../../packages/nucleo/src/destinos/__fixtures__/ggm-referencia/generar'
+import type { EsquemaConNombre } from '../../packages/nucleo/src/destinos/comun/esquema-version'
+import { ESQUEMAS_SEMILLA } from '../../packages/nucleo/src/destinos/holistor/esquemas'
 import { REGLAS_GGM } from '../../packages/nucleo/src/calculo/reglas-ggm'
 import type { ArchivoHistorico, CorridaCalculo, EventoCalculo, ImportacionResultado, ParametrosCalculo, ReglaCalculo } from '../../packages/nucleo/src/calculo/tipos'
 
@@ -41,6 +43,9 @@ interface EstadoPersistido {
   /** Liquidaciones y marcas que cambiaron desde el fixture (D6), por empresa|período. Ausente = rige el fixture. */
   liquidaciones?: Record<string, Liquidacion[]>
   asignaciones?: Record<string, Asignacion[]>
+  /** Versiones de esquema creadas desde las semillas (D7) y quién las creó. Ausente = rigen solo las semillas. */
+  versionesEsquema?: EsquemaConNombre[]
+  registrosEsquema?: RegistroVersionEsquema[]
 }
 
 /** Corridas que se conservan por período: las descartadas más viejas se van, las aplicadas y el borrador no. */
@@ -50,7 +55,7 @@ const CLAVE_ESTADO = 'repositorio'
 const clavePeriodo = (companyId: string, periodo: string) => `${companyId}|${periodo}`
 const copiar = <T>(x: T): T => structuredClone(x)
 
-export interface RepositorioDemo extends RepoConfig, RepoLiquidaciones, RepoNovedades, RepoNomina, RepoEmisiones, RepoCalculo, RepoPlanilla {
+export interface RepositorioDemo extends RepoConfig, RepoLiquidaciones, RepoNovedades, RepoNomina, RepoEmisiones, RepoCalculo, RepoPlanilla, RepoEsquemas {
   readonly fixture: FixtureGgm
   /** Se pudo escribir la última vez en el almacén (false = el navegador lo bloquea; el demo sigue en memoria). */
   readonly persistente: boolean
@@ -251,6 +256,22 @@ export function crearRepositorio(fixture: FixtureGgm, reloj: Reloj, almacen: Alm
       guardarEstado()
     },
     async eventosPlanilla() { return copiar(estado.planilla?.eventos ?? []) },
+
+    // RepoEsquemas (D7): las semillas de Holistor más las versiones creadas; nunca se pisa una versión.
+    async esquemas() { return copiar([...ESQUEMAS_SEMILLA, ...(estado.versionesEsquema ?? [])]) },
+    async guardarVersionEsquema(e, registro) {
+      const todas = [...ESQUEMAS_SEMILLA, ...(estado.versionesEsquema ?? [])].filter((x) => x.nombre === e.nombre)
+      const vigente = todas.reduce((m, x) => Math.max(m, x.version), 0)
+      if (e.version !== vigente + 1) return { ok: false as const, motivo: 'version_no_consecutiva' as const, versionVigente: vigente }
+      estado = {
+        ...estado,
+        versionesEsquema: [...(estado.versionesEsquema ?? []), copiar(e)],
+        registrosEsquema: [...(estado.registrosEsquema ?? []), { nombre: e.nombre, version: e.version, ...copiar(registro) }],
+      }
+      guardarEstado()
+      return { ok: true as const }
+    },
+    async registrosEsquema() { return copiar(estado.registrosEsquema ?? []) },
 
     // RepoCalculo
     async tablasValores() { return copiar(fixture.tablasValores) },

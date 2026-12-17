@@ -107,8 +107,6 @@ export const RUTAS: RutaDemo[] = [
     descripcion: 'Esquemas y versiones (xlsx, txt40, txt38) con vista previa; planilla de mapeos; herencia casa → empresa.',
     modulos: ['destinos/comun', 'casa/'],
     etapa: 'D7',
-    etapaParcial: 'D3',
-    parcial: 'Mapeos y herencia (D3). Los esquemas con vista previa llegan en D7.',
   },
   {
     ruta: '/comparador',
@@ -127,7 +125,7 @@ export function buscarRuta(ruta: string): RutaDemo | undefined {
 }
 
 /** Última etapa entregada: las pantallas de etapas posteriores son vacías. */
-export const ETAPA_ACTUAL = 6
+export const ETAPA_ACTUAL = 7
 
 export function estaLista(r: RutaDemo): boolean {
   return Number(r.etapa.slice(1)) <= ETAPA_ACTUAL

@@ -8,14 +8,13 @@ import { hrefDe } from '../router'
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card'
-import { ESQUEMAS_SEMILLA } from '../../packages/nucleo/src/destinos/holistor'
+import { claveEsquema, ordenarParaSelector, useEsquemas } from '../datos/useEsquemas'
 import type { Hallazgo } from '../../packages/nucleo/src/destinos/tipos'
 import { emitir, emitirPorSucursal, prepararUnidad, sucursalesConFilas, type EmisionGenerada, type Preparacion, type PoliticaReproceso } from '../../packages/nucleo/src/emision'
 
 const C = fixture.empresa.id
 const P = fixture.periodo
 // ARCH §4.1: el camino principal es el xlsx; el ancho fijo (txt40) es la alternativa. El txt38 de escritorio se prueba en /holistor.
-const ESQUEMAS = ESQUEMAS_SEMILLA.filter((e) => e.nombre !== 'HOLISTOR_WIN_TXT38')
 const POLITICAS: Array<{ id: PoliticaReproceso; titulo: string; nota: string }> = [
   { id: 'avisar', titulo: 'Avisar (por defecto)', nota: 'Los conceptos que ya no vienen se avisan con un aviso fuerte; Holistor no toca lo que no viene en el archivo, así que el valor anterior seguiría cargado.' },
   { id: 'emitir_en_cero', titulo: 'Emitir en cero', nota: 'Los conceptos que desaparecieron viajan con valor 0 para pisar el anterior.' },
@@ -37,13 +36,15 @@ export function Emision() {
   const cfg = useConfig()
   const [liq, setLiq] = useState('')
   const [suc, setSuc] = useState('')
-  const [idxEsquema, setIdxEsquema] = useState(0)
+  const [claveSel, setClaveSel] = useState('')
+  const { esquemas } = useEsquemas()
+  const ESQUEMAS = useMemo(() => ordenarParaSelector(esquemas.filter((e) => e.nombre !== 'HOLISTOR_WIN_TXT38')), [esquemas])
   const [reproceso, setReproceso] = useState<PoliticaReproceso>('avisar')
   const [resultados, setResultados] = useState<Resultado[]>([])
   const [verTodo, setVerTodo] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState(false)
-  const esquema = ESQUEMAS[idxEsquema]
+  const esquema = ESQUEMAS.find((e) => claveEsquema(e) === claveSel) ?? ESQUEMAS[0]
   const nombres = useMemo(() => new Map(cfg.empleados.map((e) => [e.id, `${e.legajoDestino ?? e.legajoInterno} · ${e.apellidoNombre}`])), [cfg.empleados])
 
   const liquidacionId = liq && ctx?.liquidaciones.some((l) => l.id === liq) ? liq : ctx?.reparto.mensualId ?? ''
@@ -116,8 +117,8 @@ export function Emision() {
             </label>
             <label className="space-y-1 text-xs text-slate-600">
               <span className="block font-medium">Formato</span>
-              <select aria-label="Formato" value={idxEsquema} onChange={(e) => setIdxEsquema(Number(e.target.value))} className={SELECT}>
-                {ESQUEMAS.map((e, i) => <option key={e.nombre} value={i}>{e.nombre} v{e.version}</option>)}
+              <select aria-label="Formato" value={claveEsquema(esquema)} onChange={(e) => setClaveSel(e.target.value)} className={SELECT}>
+                {ESQUEMAS.map((e) => <option key={claveEsquema(e)} value={claveEsquema(e)}>{e.nombre} v{e.version}</option>)}
               </select>
             </label>
             <label className="space-y-1 text-xs text-slate-600">

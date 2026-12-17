@@ -4,6 +4,7 @@ import { generarGgmReferencia } from '../../packages/nucleo/src/destinos/__fixtu
 import type { PuertosNomina } from '../../packages/nucleo/src/nomina'
 import type { PuertosCalculo } from '../../packages/nucleo/src/calculo'
 import type { PuertosEmision } from '../../packages/nucleo/src/emision'
+import type { PuertosEsquemas } from '../../packages/nucleo/src/destinos/comun/esquema-servicio'
 import { crearRepositorio, type Almacen } from './repositorio-memoria'
 import { guardar, leer, reiniciarTodo } from './persistencia'
 
@@ -21,6 +22,8 @@ export const puertosNomina: PuertosNomina = { nomina: repo, novedades: repo, con
 export const puertosCalculo: PuertosCalculo = { config: repo, nomina: repo, novedades: repo, calculo: repo, reloj }
 /** Los puertos de la emisión (D6). */
 export const puertosEmision: PuertosEmision = { config: repo, liquidaciones: repo, nomina: repo, novedades: repo, calculo: repo, emisiones: repo, reloj }
+/** Los puertos de la configuración de esquemas (D7). */
+export const puertosEsquemas: PuertosEsquemas = { esquemas: repo, reloj }
 /** Quién figura en las decisiones y eventos del boceto (no hay autenticación real). */
 export const USUARIO_DEMO = 'demo@ggm (sintético)'
 

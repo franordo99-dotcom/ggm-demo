@@ -207,3 +207,19 @@ test('guardarAltasPendientes no degrada una alta ya resuelta', async () => {
   await repo.guardarAltasPendientes([alta]) // la versión vieja, pendiente
   assert.equal((await repo.altasPendientes(fx.empresa.id, fx.periodo)).find((a) => a.id === alta.id)?.estado, 'descartada')
 })
+
+test('esquemas: rigen las semillas y una versión nueva se suma sin pisar la anterior; sobrevive a reabrir', async () => {
+  const almacen = almacenEnMemoria()
+  const repo = crearRepositorio(fx, reloj, almacen)
+  const antes = await repo.esquemas()
+  assert.deepEqual(antes.map((e) => `${e.nombre} v${e.version}`), ['HOLISTOR_WEB_XLSX v1', 'HOLISTOR_WEB_TXT40 v1', 'HOLISTOR_WIN_TXT38 v1'])
+  const v2 = { ...structuredClone(antes[0]), version: 2 }
+  assert.deepEqual(await repo.guardarVersionEsquema(v2, { creadoEn: '2026-12-17T10:00:00.000Z', usuario: 'demo', cambios: ['x'] }), { ok: true })
+  assert.deepEqual(await repo.guardarVersionEsquema(v2, { creadoEn: 'x', usuario: 'demo', cambios: [] }), { ok: false, motivo: 'version_no_consecutiva', versionVigente: 2 })
+  assert.deepEqual(await repo.guardarVersionEsquema({ ...v2, version: 5 }, { creadoEn: 'x', usuario: 'demo', cambios: [] }), { ok: false, motivo: 'version_no_consecutiva', versionVigente: 2 })
+  const reabierto = crearRepositorio(fx, reloj, almacen)
+  assert.equal((await reabierto.esquemas()).length, 4)
+  assert.deepEqual((await reabierto.registrosEsquema()).map((r) => [r.nombre, r.version, r.usuario]), [['HOLISTOR_WEB_XLSX', 2, 'demo']])
+  reabierto.reiniciar()
+  assert.equal((await reabierto.esquemas()).length, 3)
+})

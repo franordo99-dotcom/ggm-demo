@@ -11,6 +11,7 @@ import { resolverHerencia } from '../../packages/nucleo/src/casa/herencia'
 import {
   crearEventoPlanilla, estadoPlanilla, exportarPlanilla, importarPlanilla, planillaABytes, type ResultadoImportacion,
 } from '../../packages/nucleo/src/casa/planilla'
+import { Esquemas } from './Esquemas'
 import { escribirTablas } from '../../packages/nucleo/src/destinos/comun/xlsx-io'
 import { MIME_XLSX } from '../../packages/nucleo/src/destinos/holistor'
 
@@ -32,10 +33,10 @@ export function Configuracion() {
     <div className="space-y-4" data-pantalla="/configuracion">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-xl font-semibold text-slate-900">Configuración de esquema y mapeos</h1>
-        <Badge variant="ambar">Parcial · D3</Badge>
+        <Badge variant="verde">D7 · listo</Badge>
       </div>
       <p className="text-sm text-slate-500">
-        Mapeos de concepto (código de Holistor, campo, etiqueta y orden de la plantilla), exportables e importables en una planilla Excel, con la herencia casa → empresa. Los esquemas con vista previa llegan en D7.
+        Mapeos de concepto (código de Holistor, campo, etiqueta y orden de la plantilla), exportables e importables en una planilla Excel, con la herencia casa → empresa. Los esquemas (xlsx, txt40, txt38) se versionan y se ven con vista previa en la pestaña Esquemas.
       </p>
       <div role="tablist" className="flex flex-wrap gap-1 border-b border-slate-200">
         {TABS.map((t) => (
@@ -47,13 +48,7 @@ export function Configuracion() {
       </div>
       {tab === 'Planilla de mapeos' && <Planilla />}
       {tab === 'Herencia casa → empresa' && <Herencia />}
-      {tab === 'Esquemas' && (
-        <Card>
-          <CardContent className="py-10 text-center text-sm text-slate-500">
-            Esquemas y versiones (HOLISTOR_WEB_XLSX, TXT40, TXT38) con vista previa: llegan en D7. Hoy se pueden ver y probar en <a className="text-amber-700 underline" href="#/holistor">Holistor</a>.
-          </CardContent>
-        </Card>
-      )}
+      {tab === 'Esquemas' && <Esquemas />}
     </div>
   )
 }

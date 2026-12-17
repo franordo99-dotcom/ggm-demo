@@ -10,7 +10,8 @@ import type { ArchivoGenerado, ConfigDestinoResuelta, EsquemaDestino, Hallazgo, 
 import { armarLoteReferencia, configReferencia, mapeosDe4Digitos } from '../../packages/nucleo/src/destinos/__fixtures__/ggm-referencia/emision'
 import { decodificarCp1252 } from '../../packages/nucleo/src/destinos/comun/cp1252'
 import { leerXlsx } from '../../packages/nucleo/src/destinos/comun/xlsx-io'
-import { destinoHolistor, generarHolistor, ESQUEMAS_SEMILLA, type EsquemaNombrado } from '../../packages/nucleo/src/destinos/holistor'
+import { claveEsquema, ordenarParaSelector, useEsquemas } from '../datos/useEsquemas'
+import { destinoHolistor, generarHolistor } from '../../packages/nucleo/src/destinos/holistor'
 
 type Caso = 'ninguno' | 'sin_mapeo' | 'sin_legajo' | 'duplicado' | 'desborde' | 'negativo' | 'esquema_invalido'
 const CASOS: Array<{ id: Caso; titulo: string; nota: string }> = [
@@ -72,14 +73,16 @@ function calcular(lote: LoteCanonico, cfg: ConfigDestinoResuelta): Resultado {
 
 export function Holistor() {
   const rev = useRevisionRepo()
-  const [idxEsquema, setIdxEsquema] = useState(0)
+  const [claveSel, setClaveSel] = useState('')
+  const { esquemas } = useEsquemas()
+  const opcionesEsquema = useMemo(() => ordenarParaSelector(esquemas), [esquemas])
   const [sucursal, setSucursal] = useState('')
   const [caso, setCaso] = useState<Caso>('ninguno')
   const [mapeo4, setMapeo4] = useState(true)
   const [novedades, setNovedades] = useState(fixture.novedades)
   // Mapeos y legajos vigentes: pueden haber cambiado con una planilla importada en /configuracion (D3).
   const [vista, setVista] = useState({ mapeos: fixture.mapeos, empleados: fixture.empleados })
-  const esquemaNombrado: EsquemaNombrado = ESQUEMAS_SEMILLA[idxEsquema]
+  const esquemaNombrado = opcionesEsquema.find((e) => claveEsquema(e) === claveSel) ?? opcionesEsquema[0]
   const esEscritorio = esquemaNombrado.nombre === 'HOLISTOR_WIN_TXT38'
 
   useEffect(() => {
@@ -118,8 +121,8 @@ export function Holistor() {
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="space-y-1 text-xs text-slate-600">
               <span className="block font-medium">Esquema</span>
-              <select aria-label="Esquema" value={idxEsquema} onChange={(e) => setIdxEsquema(Number(e.target.value))} className="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm">
-                {ESQUEMAS_SEMILLA.map((e, i) => <option key={e.nombre} value={i}>{e.nombre} v{e.version}</option>)}
+              <select aria-label="Esquema" value={claveEsquema(esquemaNombrado)} onChange={(e) => setClaveSel(e.target.value)} className="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm">
+                {opcionesEsquema.map((e) => <option key={claveEsquema(e)} value={claveEsquema(e)}>{e.nombre} v{e.version}</option>)}
               </select>
             </label>
             <label className="space-y-1 text-xs text-slate-600">
@@ -214,7 +217,7 @@ function Archivo({ archivo, cfg, guia, control }: { archivo: ArchivoGenerado; cf
         {tab === 'Control' && control && <VistaControl tabla={control} />}
         {tab === 'Esquema' && (
           <div className="space-y-1">
-            <p className="text-xs text-slate-500">La <code className="font-mono">definicion</code> del esquema: cambiar el orden, un encabezado o una posición es una versión nueva de este dato (se edita en D7), sin tocar código.</p>
+            <p className="text-xs text-slate-500">La <code className="font-mono">definicion</code> del esquema: cambiar el orden, un encabezado o una posición es una versión nueva de este dato (se edita en /configuracion → Esquemas), sin tocar código.</p>
             <pre className="max-h-96 overflow-auto rounded-md border border-slate-200 bg-slate-50 p-3 text-[11px] leading-snug">{JSON.stringify({ tipo: cfg.esquema!.tipo, version: cfg.esquema!.version, definicion: cfg.esquema!.definicion }, null, 2)}</pre>
           </div>
         )}
