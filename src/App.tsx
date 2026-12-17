@@ -16,6 +16,7 @@ import { Historico } from './pantallas/Historico'
 import { Liquidaciones } from './pantallas/Liquidaciones'
 import { Emision } from './pantallas/Emision'
 import { Resumen } from './pantallas/Resumen'
+import { Comparador } from './pantallas/Comparador'
 import { cn } from './lib-utils'
 import { Button } from './components/ui/button'
 import { Badge } from './components/ui/badge'
@@ -113,7 +114,7 @@ export function App() {
             </div>
           )}
           {actual ? (
-            actual.ruta === '/' ? <Inicio visitadas={visitadas} /> : actual.ruta === '/datos' ? <Datos /> : actual.ruta === '/holistor' ? <Holistor /> : actual.ruta === '/plantilla' ? <Plantilla /> : actual.ruta === '/carga' ? <Carga /> : actual.ruta === '/altas' ? <Altas /> : actual.ruta === '/calculo' ? <Calculo /> : actual.ruta === '/calculo/historico' ? <Historico /> : actual.ruta === '/liquidaciones' ? <Liquidaciones /> : actual.ruta === '/emision' ? <Emision /> : actual.ruta === '/resumen' ? <Resumen /> : actual.ruta === '/configuracion' ? <Configuracion /> : <PantallaVacia r={actual} />
+            actual.ruta === '/' ? <Inicio visitadas={visitadas} /> : actual.ruta === '/datos' ? <Datos /> : actual.ruta === '/holistor' ? <Holistor /> : actual.ruta === '/plantilla' ? <Plantilla /> : actual.ruta === '/carga' ? <Carga /> : actual.ruta === '/altas' ? <Altas /> : actual.ruta === '/calculo' ? <Calculo /> : actual.ruta === '/calculo/historico' ? <Historico /> : actual.ruta === '/liquidaciones' ? <Liquidaciones /> : actual.ruta === '/emision' ? <Emision /> : actual.ruta === '/resumen' ? <Resumen /> : actual.ruta === '/comparador' ? <Comparador /> : actual.ruta === '/configuracion' ? <Configuracion /> : <PantallaVacia r={actual} />
           ) : (
             <Card>
               <CardHeader>
@@ -128,7 +129,7 @@ export function App() {
       </div>
 
       <footer className="mx-auto max-w-7xl px-4 pb-8 text-[11px] text-slate-500 sm:px-6 lg:px-8">
-        Boceto D7 · configuración de esquemas con vista previa · todo corre en este navegador, sin servicios externos.
+        Boceto D8 · comparador real vs. auxiliar vs. emitido · todo corre en este navegador, sin servicios externos.
       </footer>
     </div>
   )
