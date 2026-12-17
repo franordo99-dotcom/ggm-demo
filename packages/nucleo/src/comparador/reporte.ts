@@ -5,7 +5,7 @@ import type { Diferencia, ResultadoComparacion } from './comparar'
 const ENTRE: Record<string, string> = { 'real-auxiliar': 'real ≠ auxiliar', 'real-emitido': 'real ≠ emitido', 'auxiliar-emitido': 'auxiliar ≠ emitido' }
 const MOTIVO: Record<Diferencia['motivo'], string> = { distinto: 'valor distinto', falta_en_real: 'falta en la real', falta_en_auxiliar: 'falta en la auxiliar', falta_en_emitido: 'falta en lo emitido' }
 
-export function reporteComparador(r: ResultadoComparacion): Array<{ nombre: string; tabla: TablaPlana }> {
+export function reporteComparador(r: Extract<ResultadoComparacion, { ok: true }>): Array<{ nombre: string; tabla: TablaPlana }> {
   const c = r.criterio
   const resumen: Celda[][] = [
     ['Criterio de éxito', c.cumple ? 'CUMPLE' : 'NO CUMPLE'],

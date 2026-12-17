@@ -67,7 +67,7 @@ export interface EntradaComparacion {
   explicaciones?: Record<string, string>
 }
 
-export type ResultadoComparacion = {
+export type ResultadoComparacion = { ok: false; error: string } | {
   ok: true
   diferencias: Diferencia[]
   netos: FilaNeto[]
@@ -85,6 +85,8 @@ export const CLAVE_NETO = 'NETO'
 export const claveExplicacion = (legajo: string, clave: string): string => `${legajo}|${clave}`
 const claveDe = (codigo: string, campo: string): string => `${codigo.padStart(6, '0')}|${campo.toLowerCase()}`
 
+/** Legajo para cruzar con lo emitido: el archivo de Holistor lo lleva con relleno del esquema (00001001) y el control sin (1001). */
+const legajoClave = (l: string): string => { const t = l.trim(); return /^\d+$/.test(t) ? t.replace(/^0+(?=\d)/, '') : t }
 const porNumero = (a: string, b: string): number => a.localeCompare(b, 'es', { numeric: true })
 
 interface Columnas { porClave: Map<string, string> /* clave → encabezado */; avisos: string[] }
@@ -104,6 +106,7 @@ const valorDe = (f: FilaControl, clave: string, encabezado: string): number | nu
 
 export function compararControles(e: EntradaComparacion): ResultadoComparacion {
   const tolerancia = e.tolerancia ?? TOLERANCIA_POR_DEFECTO
+  if (!Number.isFinite(tolerancia) || tolerancia < 0) return { ok: false, error: 'La tolerancia tiene que ser un número mayor o igual a cero.' }
   const tol = new Decimal(tolerancia)
   const iguales = (a: number | null | undefined, b: number | null | undefined): boolean => new Decimal(a ?? 0).minus(b ?? 0).abs().lte(tol)
   const explicacionDe = (legajo: string, clave: string): string | null => {
@@ -130,9 +133,9 @@ export function compararControles(e: EntradaComparacion): ResultadoComparacion {
   const columnasEmitidas = new Set<string>()
   for (const f of emitidos ?? []) {
     const k = claveDe(f.codigo, f.campo)
-    legajosEmitidos.add(f.legajo)
+    legajosEmitidos.add(legajoClave(f.legajo))
     columnasEmitidas.add(k)
-    const kk = `${f.legajo}\u0000${k}`
+    const kk = `${legajoClave(f.legajo)}\u0000${k}`
     emitidoPor.set(kk, (emitidoPor.get(kk) ?? new Decimal(0)).plus(f.valor))
   }
 
@@ -143,7 +146,7 @@ export function compararControles(e: EntradaComparacion): ResultadoComparacion {
   const sinPareja: SinPareja[] = []
   const diferencias: Diferencia[] = []
   const netos: FilaNeto[] = []
-  const claves = [...cr.porClave.keys()].filter((k) => ca.porClave.has(k))
+  const claves = [...cr.porClave.keys()].filter((k) => ca.porClave.has(k)).sort(porNumero)
   let legajosComparadosEmision = 0
 
   for (const legajo of legajos) {
@@ -155,7 +158,7 @@ export function compararControles(e: EntradaComparacion): ResultadoComparacion {
       continue
     }
     const nombre = fr.apellidoNombre ?? fa.apellidoNombre
-    const enEmision = emitidos !== null && legajosEmitidos.has(legajo)
+    const enEmision = emitidos !== null && legajosEmitidos.has(legajoClave(legajo))
     if (enEmision) legajosComparadosEmision++
     const celdas = hayNeto ? [...claves, CLAVE_NETO] : claves
     for (const clave of celdas) {
@@ -165,7 +168,7 @@ export function compararControles(e: EntradaComparacion): ResultadoComparacion {
       const vr = valorDe(fr, clave, hr)
       const va = valorDe(fa, clave, ha)
       const comparaEmision = enEmision && !esNeto && columnasEmitidas.has(clave)
-      const ve = comparaEmision ? (emitidoPor.get(`${legajo}\u0000${clave}`)?.toNumber() ?? null) : undefined
+      const ve = comparaEmision ? (emitidoPor.get(`${legajoClave(legajo)}\u0000${clave}`)?.toNumber() ?? null) : undefined
       const entre: Par[] = []
       if (!iguales(vr, va)) entre.push('real-auxiliar')
       if (comparaEmision && !iguales(vr, ve)) entre.push('real-emitido')
@@ -197,11 +200,12 @@ export function compararControles(e: EntradaComparacion): ResultadoComparacion {
   const emision: ResumenEmision | null = emitidos
     ? {
         legajosComparados: legajosComparadosEmision,
-        legajosFuera: legajos.filter((l) => filasReal.has(l) && filasAux.has(l) && !legajosEmitidos.has(l)).length,
+        legajosFuera: legajos.filter((l) => filasReal.has(l) && filasAux.has(l) && !legajosEmitidos.has(legajoClave(l))).length,
         columnasComparadas: claves.filter((k) => columnasEmitidas.has(k)),
         columnasNoEmitidas: claves.filter((k) => !columnasEmitidas.has(k)),
       }
     : null
 
+  if (emision && emision.legajosComparados === 0) avisos.push('La emisión no tiene ningún legajo del control: no se comparó nada contra lo emitido. Revisá que sea la emisión de esta empresa y período.')
   return { ok: true, diferencias, netos, sinPareja, columnasDispares, emision, criterio, avisos, tolerancia }
 }

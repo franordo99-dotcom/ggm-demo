@@ -47,6 +47,7 @@ export function Comparador() {
   const [tolerancia, setTolerancia] = useState('0.005')
   const [explicaciones, setExplicaciones] = useState<Record<string, string>>({})
   const [mostrar, setMostrar] = useState(FILAS_TABLA)
+  const [mostrarNeto, setMostrarNeto] = useState(60)
 
   async function leer(f: File | undefined, poner: (c: Cargado) => void) {
     if (!f) return
@@ -71,7 +72,8 @@ export function Comparador() {
 
   const resultado = useMemo(() => {
     if (!real?.lectura.ok || !aux?.lectura.ok || !tolOk) return null
-    return compararControles({ real: real.lectura, auxiliar: aux.lectura, emitido: emision?.filas ?? null, tolerancia: tolNum, explicaciones })
+    const r = compararControles({ real: real.lectura, auxiliar: aux.lectura, emitido: emision?.filas ?? null, tolerancia: tolNum, explicaciones })
+    return r.ok ? r : null
   }, [real, aux, emision, tolNum, tolOk, explicaciones])
 
   function bajar() {
@@ -191,7 +193,7 @@ export function Comparador() {
                 <table className="w-full text-left text-xs">
                   <thead className="sticky top-0 bg-slate-50 text-slate-500"><tr>{['Legajo', 'Nombre', 'Real', 'Auxiliar', 'Diferencia'].map((h) => <th key={h} className="px-2 py-1.5 font-medium">{h}</th>)}</tr></thead>
                   <tbody className="divide-y divide-slate-100">
-                    {[...resultado.netos].sort((a, b) => Number(b.diferencia !== 0) - Number(a.diferencia !== 0)).slice(0, 60).map((n) => (
+                    {[...resultado.netos].sort((a, b) => Number(b.diferencia !== 0) - Number(a.diferencia !== 0)).slice(0, mostrarNeto).map((n) => (
                       <tr key={n.legajo} className={n.diferencia !== 0 ? 'bg-amber-50' : ''}>
                         <td className="px-2 py-1 font-mono">{n.legajo}</td><td className="px-2 py-1">{n.nombre ?? ''}</td>
                         <td className="px-2 py-1 text-right">{num(n.real)}</td><td className="px-2 py-1 text-right">{num(n.auxiliar)}</td>
@@ -201,6 +203,7 @@ export function Comparador() {
                   </tbody>
                 </table>
               </div>
+              {resultado.netos.length > mostrarNeto && <Button variant="outline" size="sm" className="mt-2" onClick={() => setMostrarNeto((m) => m + 60)}>Mostrar más ({resultado.netos.length - mostrarNeto} restantes)</Button>}
             </CardContent>
           </Card>
         </>

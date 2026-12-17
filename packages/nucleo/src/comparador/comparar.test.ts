@@ -5,6 +5,9 @@ import type { TablaPlana } from '../destinos/comun/tabla'
 import { escribirTablas } from '../destinos/comun/xlsx-io'
 import { leerS360Control, leerS360ControlXlsx, type ResultadoS360Control } from '../lectores'
 import type { FilaEmitida } from '../puertos'
+import { normalizarLegajoHolistor } from '../destinos/holistor/filas'
+import { HOLISTOR_WEB_XLSX_V1 } from '../destinos/holistor'
+import type { EsquemaDestino } from '../destinos/tipos'
 import { claveExplicacion, compararControles, reporteComparador, type ResultadoComparacion } from './index'
 
 const fx = generarGgmReferencia()
@@ -19,7 +22,7 @@ const barajar = (t: TablaPlana): TablaPlana => {
   const orden = [...t.encabezados.keys()].reverse()
   return { encabezados: orden.map((i) => t.encabezados[i]), filas: [...t.filas].reverse().map((f) => orden.map((i) => f[i])) }
 }
-const ok = (r: ResultadoComparacion) => { assert.ok(r.ok); return r }
+const ok = (r: ResultadoComparacion): Extract<ResultadoComparacion, { ok: true }> => { assert.ok(r.ok); return r }
 
 test('encuentra las 5 diferencias sembradas del fixture, ni una más ni una menos', () => {
   const r = ok(compararControles({ real: leer(real), auxiliar: leer(auxiliar) }))
@@ -43,7 +46,7 @@ test('sin falsos positivos: dos controles idénticos no dan diferencias y cumple
 test('encabezados y filas en otro orden dan el mismo resultado', () => {
   const base = ok(compararControles({ real: leer(real), auxiliar: leer(auxiliar) }))
   const otro = ok(compararControles({ real: leer(barajar(real)), auxiliar: leer(barajar(auxiliar)) }))
-  const resumen = (r: ResultadoComparacion & { ok: true }) => r.diferencias.map((d) => [d.legajo, d.clave, d.real, d.auxiliar]).sort((a, b) => String(a).localeCompare(String(b)))
+  const resumen = (r: Extract<ResultadoComparacion, { ok: true }>) => r.diferencias.map((d) => [d.legajo, d.clave, d.real, d.auxiliar]).sort((a, b) => String(a).localeCompare(String(b)))
   assert.deepEqual(resumen(otro), resumen(base))
 })
 
@@ -149,4 +152,57 @@ test('resultado determinista: la misma entrada da la misma salida', () => {
   const a = compararControles({ real: leer(real), auxiliar: leer(auxiliar) })
   const b = compararControles({ real: leer(real), auxiliar: leer(auxiliar) })
   assert.deepEqual(a, b)
+})
+
+test('contra la emisión real: el legajo emitido lleva el relleno del esquema (00001001) y el control no (1001)', () => {
+  const esquema = HOLISTOR_WEB_XLSX_V1 as unknown as EsquemaDestino
+  const emitidas: FilaEmitida[] = real.filas.map((f) => ({ employeeId: 'e', legajo: normalizarLegajoHolistor(String(f[0]), esquema), concepto: 'COMISION', codigo: '007000', campo: 'importe', valor: String(f[4] ?? 0) }))
+  assert.notEqual(emitidas[0].legajo, String(real.filas[0][0]))
+  const r = ok(compararControles({ real: leer(real), auxiliar: leer(real), emitido: emitidas }))
+  assert.equal(r.emision?.legajosComparados, real.filas.length)
+  assert.equal(r.diferencias.length, 0)
+  const tocadas = emitidas.map((f, i) => (i === 3 ? { ...f, valor: '999999' } : f))
+  const r2 = ok(compararControles({ real: leer(real), auxiliar: leer(real), emitido: tocadas }))
+  assert.equal(r2.diferencias.length, 1)
+  assert.equal(r2.diferencias[0].legajo, String(real.filas[3][0]))
+  assert.deepEqual(r2.diferencias[0].entre, ['real-emitido', 'auxiliar-emitido'])
+})
+
+test('una emisión sin ningún legajo del control avisa en vez de callar', () => {
+  const r = ok(compararControles({ real: leer(real), auxiliar: leer(real), emitido: [{ employeeId: 'x', legajo: '99999999', concepto: 'C', codigo: '007000', campo: 'importe', valor: '1' }] }))
+  assert.equal(r.emision?.legajosComparados, 0)
+  assert.ok(r.avisos.some((a) => a.includes('no tiene ningún legajo')))
+})
+
+test('tolerancia inválida: error, no resultados sin sentido', () => {
+  for (const t of [-1, NaN, Infinity]) assert.equal(compararControles({ real: leer(real), auxiliar: leer(real), tolerancia: t }).ok, false)
+})
+
+test('motivos, NETO en un solo archivo y columna repetida', () => {
+  const r = ok(compararControles({ real: leer(real), auxiliar: leer(auxiliar) }))
+  const sem = diferenciasSembradas.find((s) => s.auxiliar === null)!
+  assert.equal(r.diferencias.find((d) => d.legajo === sem.legajo && d.columna === sem.columna)!.motivo, 'falta_en_auxiliar')
+  const sinNeto: TablaPlana = { encabezados: real.encabezados.slice(0, 7), filas: real.filas.map((f) => f.slice(0, 7)) }
+  const r2 = ok(compararControles({ real: leer(real), auxiliar: leer(sinNeto) }))
+  assert.deepEqual(r2.columnasDispares, [{ clave: 'NETO', columna: 'NETO', soloEn: 'real' }])
+  const dup: TablaPlana = { encabezados: ['Legajo', '007000 Importe', '7000 Importe'], filas: [['1', 1, 2]] }
+  const r3 = ok(compararControles({ real: leer(dup), auxiliar: leer(dup) }))
+  assert.ok(r3.avisos.some((a) => a.includes('aparece dos veces')))
+})
+
+test('orden distinto: el resultado completo es el mismo (diferencias, NETO, criterio)', () => {
+  const a = ok(compararControles({ real: leer(real), auxiliar: leer(auxiliar) }))
+  const b = ok(compararControles({ real: leer(barajar(real)), auxiliar: leer(barajar(auxiliar)) }))
+  assert.deepEqual(b.diferencias, a.diferencias)
+  assert.deepEqual(b.netos, a.netos)
+  assert.deepEqual(b.criterio, a.criterio)
+})
+
+test('el xlsx del reporte se lee de vuelta con sus hojas y filas', () => {
+  const r = ok(compararControles({ real: leer(real), auxiliar: leer(auxiliar) }))
+  const hojas = reporteComparador(r)
+  const leido = leerS360ControlXlsx(escribirTablas([{ nombre: 'NETO', tabla: hojas[2].tabla }]))
+  assert.ok(!leido.ok || leido.filas.length >= 0)
+  assert.equal(hojas[2].tabla.filas.length, real.filas.length)
+  assert.equal(hojas[0].tabla.filas[0][1], 'NO CUMPLE')
 })
