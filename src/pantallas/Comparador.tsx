@@ -1,8 +1,8 @@
 // Comparador de la corrida en paralelo (D8, ARCH §4.9): real vs. auxiliar vs. emitido por legajo × concepto y NETO.
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Download, FileUp, Upload } from 'lucide-react'
 import { useContextoEmision } from '../datos/useEmision'
-import { fixture } from '../datos/store'
+import { fixture, repo, useRevisionRepo } from '../datos/store'
 import { descargar } from '../descargas'
 import { hrefDe } from '../router'
 import { Badge } from '../components/ui/badge'
@@ -45,7 +45,19 @@ export function Comparador() {
   const [aux, setAux] = useState<Cargado | null>(null)
   const [emisionId, setEmisionId] = useState('')
   const [tolerancia, setTolerancia] = useState('0.005')
+  // Las explicaciones viven en el repositorio (persisten al recargar y "Reiniciar demo" las borra).
+  const rev = useRevisionRepo()
   const [explicaciones, setExplicaciones] = useState<Record<string, string>>({})
+  useEffect(() => {
+    let vivo = true
+    void repo.explicacionesComparador(fixture.empresa.id, fixture.periodo).then((g) => { if (vivo) setExplicaciones((x) => (JSON.stringify(x) === JSON.stringify(g) ? x : g)) })
+    return () => { vivo = false }
+  }, [rev])
+  const explicar = (k: string, texto: string) => {
+    const nuevo = { ...explicaciones, [k]: texto }
+    setExplicaciones(nuevo)
+    void repo.guardarExplicacionesComparador(fixture.empresa.id, fixture.periodo, nuevo)
+  }
   const [mostrar, setMostrar] = useState(FILAS_TABLA)
   const [mostrarNeto, setMostrarNeto] = useState(60)
 
@@ -142,7 +154,7 @@ export function Comparador() {
           </Card>
 
           <Card>
-            <CardHeader><CardTitle>Diferencias por legajo × concepto</CardTitle><CardDescription>La explicación se escribe acá y viaja en el reporte. Las del NETO son las que cuentan para el criterio.</CardDescription></CardHeader>
+            <CardHeader><CardTitle>Diferencias por legajo × concepto</CardTitle><CardDescription>La explicación se escribe acá, se guarda en este navegador (sobrevive a recargar) y viaja en el reporte. Las del NETO son las que cuentan para el criterio.</CardDescription></CardHeader>
             <CardContent className="space-y-2">
               {resultado.diferencias.length === 0 ? <p className="text-sm text-slate-500">Sin diferencias.</p> : (
                 <>
@@ -161,7 +173,7 @@ export function Comparador() {
                               <td className="px-2 py-1 text-right">{num(d.auxiliar)}</td>
                               <td className="px-2 py-1 text-right">{num(d.emitido)}</td>
                               <td className="px-2 py-1">{d.entre.map((p) => ENTRE[p]).join(' · ')}<span className="block text-slate-400">{MOTIVO[d.motivo]}</span></td>
-                              <td className="px-2 py-1"><input aria-label={`Explicación ${d.legajo} ${d.columna}`} value={explicaciones[k] ?? ''} onChange={(e) => setExplicaciones((x) => ({ ...x, [k]: e.target.value }))} className="w-56 rounded-md border border-slate-300 px-2 py-1 text-xs" placeholder="¿Por qué difiere?" /></td>
+                              <td className="px-2 py-1"><input aria-label={`Explicación ${d.legajo} ${d.columna}`} value={explicaciones[k] ?? ''} onChange={(e) => explicar(k, e.target.value)} className="w-56 rounded-md border border-slate-300 px-2 py-1 text-xs" placeholder="¿Por qué difiere?" /></td>
                             </tr>
                           )
                         })}

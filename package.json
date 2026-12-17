@@ -12,7 +12,8 @@
     "build": "npm run typecheck && vite build && node scripts/publicar-html.mjs",
     "typecheck": "tsc --noEmit && tsc --noEmit -p packages/nucleo/tsconfig.json",
     "lint": "eslint src packages",
-    "test": "tsx --test \"packages/nucleo/src/**/*.test.ts\" \"src/**/*.test.ts\""
+    "test": "tsx --test \"packages/nucleo/src/**/*.test.ts\" \"src/**/*.test.ts\"",
+    "smoke": "node scripts/smoke.mjs"
   },
   "dependencies": {
     "class-variance-authority": "^0.7.1",

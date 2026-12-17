@@ -43,6 +43,7 @@ export function Esquemas() {
   const [propuesta, setPropuesta] = useState<ResultadoPropuesta | null>(null)
   const [mensaje, setMensaje] = useState<{ ok: boolean; texto: string } | null>(null)
   const [guardando, setGuardando] = useState(false)
+  const [nombreNuevo, setNombreNuevo] = useState('')
   const entrada = useRef<HTMLInputElement>(null)
 
   const claveBase = base ? claveEsquema(base) : ''
@@ -68,6 +69,19 @@ export function Esquemas() {
     else setMensaje({ ok: false, texto: r.hallazgos.map((h) => h.mensaje).join(' ') })
   }
 
+  async function crearNuevo() {
+    const n = nombreNuevo.trim()
+    if (guardando || n === '') return
+    if (nombres.includes(n)) { setMensaje({ ok: false, texto: `Ya existe ${n}: para cambiarlo guardá una versión nueva desde el editor.` }); return }
+    setGuardando(true)
+    const r = await guardarNuevaVersionEsquema(puertosEsquemas, { nombre: n, tipo: base!.tipo, definicion: def, usuario: USUARIO_DEMO })
+    setGuardando(false)
+    if (r.ok) {
+      setNombre(r.esquema.nombre); setVerSel(null); setBorradorDe(null); setPropuesta(null); setNombreNuevo('')
+      setMensaje({ ok: true, texto: `Creado ${r.esquema.nombre} v1. Ya aparece en Emisión y Holistor como esquema elegible.` })
+    } else setMensaje({ ok: false, texto: r.hallazgos.map((h) => h.mensaje).join(' ') })
+  }
+
   async function proponer(bytes: Uint8Array) {
     const r = proponerEsquemaDesdeXlsx(bytes, { base: vigente })
     setPropuesta(r)
@@ -88,6 +102,7 @@ export function Esquemas() {
       </p>
 
       <div className="grid gap-3 md:grid-cols-[minmax(0,260px)_1fr]">
+        <div className="space-y-3">
         <Card>
           <CardHeader>
             <CardTitle className="text-sm">Esquema y versión</CardTitle>
@@ -117,6 +132,21 @@ export function Esquemas() {
             <p className="text-[11px] text-slate-500">La vigente es la mayor versión; es la que Emisión y Holistor ofrecen primero. Podés emitir con una anterior eligiéndola ahí.</p>
           </CardContent>
         </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm">Esquema nuevo</CardTitle>
+            <CardDescription>Para otro destino: arranca en v1 con la definición que tenés en el editor ({nombre} v{base.version}, tipo {base.tipo}, con tus cambios sin guardar). Los de Holistor no se tocan.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            <label className="block text-xs text-slate-600">
+              <span className="block font-medium">Nombre</span>
+              <input aria-label="Nombre del esquema nuevo" value={nombreNuevo} onChange={(e) => { setNombreNuevo(e.target.value); setMensaje(null) }} placeholder="MI_DESTINO_XLSX" className={INPUT} />
+            </label>
+            <Button size="sm" variant="outline" onClick={() => void crearNuevo()} disabled={guardando || nombreNuevo.trim() === ''}><Save className="size-3.5" /> Crear esquema nuevo</Button>
+            <p className="text-[11px] text-slate-500">3 a 60 caracteres: letras, números, guion y guion bajo.</p>
+          </CardContent>
+        </Card>
+        </div>
 
         <div className="space-y-3">
           <Card>

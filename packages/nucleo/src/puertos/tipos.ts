@@ -278,3 +278,10 @@ export interface RepoEsquemas {
   guardarVersionEsquema(e: EsquemaConNombre, registro: Omit<RegistroVersionEsquema, 'nombre' | 'version'>): Promise<ResultadoEsquema>
   registrosEsquema(): Promise<RegistroVersionEsquema[]>
 }
+
+/** Explicaciones que escribe el estudio en el comparador (D9): clave = `claveExplicacion(legajo, columna)`. Sobreviven a recargar la página. */
+export interface RepoExplicaciones {
+  explicacionesComparador(companyId: string, periodo: string): Promise<Record<string, string>>
+  /** Reemplaza todas las explicaciones del período. Una explicación vacía se descarta. */
+  guardarExplicacionesComparador(companyId: string, periodo: string, explicaciones: Record<string, string>): Promise<void>
+}

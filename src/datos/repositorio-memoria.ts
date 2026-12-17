@@ -3,7 +3,7 @@
 // (localStorage en el navegador, un Map en los tests). Si el almacén falla, el demo sigue en memoria.
 import type {
   Asignacion, AliasCruce, AltaPendiente, AtributoEmpleado, BaseEmpleadoPeriodo, CambioNovedad, Empleado, EmisionRegistrada, FilaNovedadCanonica, Liquidacion,
-  RepoCalculo, RepoConfig, RepoEmisiones, RepoEsquemas, RepoLiquidaciones, RepoNomina, RepoNovedades, RepoPlanilla, Reloj, ResolucionAlta, ResultadoGuardado, RegistroVersionEsquema,
+  RepoCalculo, RepoConfig, RepoEmisiones, RepoEsquemas, RepoLiquidaciones, RepoNomina, RepoNovedades, RepoPlanilla, RepoExplicaciones, Reloj, ResolucionAlta, ResultadoGuardado, RegistroVersionEsquema,
 } from '../../packages/nucleo/src/puertos'
 import type { MapeoConcepto } from '../../packages/nucleo/src/destinos/tipos'
 import type { EstadoPlanilla, EventoPlanilla } from '../../packages/nucleo/src/casa/planilla/tipos'
@@ -46,6 +46,8 @@ interface EstadoPersistido {
   /** Versiones de esquema creadas desde las semillas (D7) y quién las creó. Ausente = rigen solo las semillas. */
   versionesEsquema?: EsquemaConNombre[]
   registrosEsquema?: RegistroVersionEsquema[]
+  /** Explicaciones del comparador (D9), por empresa|período. */
+  explicaciones?: Record<string, Record<string, string>>
 }
 
 /** Corridas que se conservan por período: las descartadas más viejas se van, las aplicadas y el borrador no. */
@@ -55,7 +57,7 @@ const CLAVE_ESTADO = 'repositorio'
 const clavePeriodo = (companyId: string, periodo: string) => `${companyId}|${periodo}`
 const copiar = <T>(x: T): T => structuredClone(x)
 
-export interface RepositorioDemo extends RepoConfig, RepoLiquidaciones, RepoNovedades, RepoNomina, RepoEmisiones, RepoCalculo, RepoPlanilla, RepoEsquemas {
+export interface RepositorioDemo extends RepoConfig, RepoLiquidaciones, RepoNovedades, RepoNomina, RepoEmisiones, RepoCalculo, RepoPlanilla, RepoEsquemas, RepoExplicaciones {
   readonly fixture: FixtureGgm
   /** Se pudo escribir la última vez en el almacén (false = el navegador lo bloquea; el demo sigue en memoria). */
   readonly persistente: boolean
@@ -272,6 +274,14 @@ export function crearRepositorio(fixture: FixtureGgm, reloj: Reloj, almacen: Alm
       return { ok: true as const }
     },
     async registrosEsquema() { return copiar(estado.registrosEsquema ?? []) },
+
+    // RepoExplicaciones (D9)
+    async explicacionesComparador(c, p) { return copiar(estado.explicaciones?.[clavePeriodo(c, p)] ?? {}) },
+    async guardarExplicacionesComparador(c, p, explicaciones) {
+      const limpias = Object.fromEntries(Object.entries(explicaciones).filter(([, v]) => v.trim() !== ''))
+      estado = { ...estado, explicaciones: { ...(estado.explicaciones ?? {}), [clavePeriodo(c, p)]: copiar(limpias) } }
+      guardarEstado()
+    },
 
     // RepoCalculo
     async tablasValores() { return copiar(fixture.tablasValores) },

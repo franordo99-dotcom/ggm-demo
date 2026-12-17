@@ -10,4 +10,6 @@ Núcleo: `packages/nucleo/src/comparador/` (`compararControles`, `reporteCompara
 - **Criterio de éxito (§4.9)**: cero diferencias en conceptos de novedad, NETO explicado al 100 %, sin legajos ni columnas sin pareja. La explicación es texto libre por celda y no se infiere. Las explicaciones viven en el estado de la pantalla (no persisten al recargar).
 - Reporte xlsx: Resumen, Diferencias, NETO, Sin pareja, Avisos.
 
-Pendiente / fuera de alcance: comparar real vs. auxiliar de varios períodos; persistir explicaciones; mapa de encabezados por casa en la pantalla (el lector lo soporta); medición 7k/70k (hoy es lineal por legajo × columna, con Maps).
+Pendiente / fuera de alcance: comparar real vs. auxiliar de varios períodos; mapa de encabezados por casa en la pantalla (el lector lo soporta); medición 7k/70k (hoy es lineal por legajo × columna, con Maps).
+
+**Explicaciones persistentes (D9).** Las explicaciones se guardan por el puerto `RepoExplicaciones` (por empresa y período; las vacías se descartan), sobreviven a recargar y «Reiniciar demo» las borra. El criterio sigue calculándose con las explicaciones guardadas.

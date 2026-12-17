@@ -57,3 +57,22 @@ test('dos guardados con la misma base: el segundo se rechaza por versión no con
   assert.ok(!segundo.ok && segundo.motivo === 'version_no_consecutiva')
   assert.equal(p.lista.filter((e) => e.nombre === 'HOLISTOR_WEB_XLSX').length, 2)
 })
+
+test('esquema nuevo con nombre propio: arranca en v1 sin tocar los de Holistor y no se puede reusar un nombre con otro tipo', async () => {
+  const p = puerto()
+  const semillas = JSON.stringify(p.lista)
+  const r = await guardarNuevaVersionEsquema({ esquemas: p, reloj }, { nombre: 'OTRO_DESTINO_XLSX', tipo: 'xlsx', definicion: ESQUEMAS_SEMILLA[0].definicion as DefXlsx, usuario: 'demo' })
+  assert.ok(r.ok && r.esquema.version === 1 && r.esquema.nombre === 'OTRO_DESTINO_XLSX')
+  assert.equal(JSON.stringify(p.lista.slice(0, 3)), semillas)
+  assert.deepEqual(p.registros.map((x) => [x.nombre, x.version]), [['OTRO_DESTINO_XLSX', 1]])
+  // La v2 del esquema nuevo sigue las reglas de siempre (sin cambios → rechazo).
+  const igual = await guardarNuevaVersionEsquema({ esquemas: p, reloj }, { nombre: 'OTRO_DESTINO_XLSX', tipo: 'xlsx', definicion: ESQUEMAS_SEMILLA[0].definicion as DefXlsx, usuario: 'demo' })
+  assert.ok(!igual.ok && igual.motivo === 'sin_cambios')
+  const tipo = await guardarNuevaVersionEsquema({ esquemas: p, reloj }, { nombre: 'OTRO_DESTINO_XLSX', tipo: 'ancho_fijo', definicion: ESQUEMAS_SEMILLA[1].definicion, usuario: 'demo' })
+  assert.ok(!tipo.ok && tipo.motivo === 'tipo_distinto')
+  for (const malo of ['', 'ab', 'con espacios', 'x'.repeat(61)]) {
+    const n = await guardarNuevaVersionEsquema({ esquemas: p, reloj }, { nombre: malo, tipo: 'xlsx', definicion: ESQUEMAS_SEMILLA[0].definicion as DefXlsx, usuario: 'demo' })
+    assert.ok(!n.ok && n.motivo === 'nombre_invalido', malo)
+  }
+  assert.equal(p.lista.length, 4)
+})

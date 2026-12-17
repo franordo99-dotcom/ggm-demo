@@ -223,3 +223,20 @@ test('esquemas: rigen las semillas y una versión nueva se suma sin pisar la ant
   reabierto.reiniciar()
   assert.equal((await reabierto.esquemas()).length, 3)
 })
+
+test('explicaciones del comparador: persisten al reabrir, se acotan por período, descartan las vacías y "Reiniciar" las borra', async () => {
+  const almacen = almacenEnMemoria()
+  const repo = crearRepositorio(fx, reloj, almacen)
+  const c = fx.empresa.id
+  assert.deepEqual(await repo.explicacionesComparador(c, fx.periodo), {})
+  await repo.guardarExplicacionesComparador(c, fx.periodo, { '0001|NETO': 'Ajuste de la auxiliar', '0002|NETO': '   ' })
+  assert.deepEqual(await repo.explicacionesComparador(c, fx.periodo), { '0001|NETO': 'Ajuste de la auxiliar' })
+  assert.deepEqual(await repo.explicacionesComparador(c, '2026-11'), {})
+  const reabierto = crearRepositorio(fx, reloj, almacen)
+  assert.deepEqual(await reabierto.explicacionesComparador(c, fx.periodo), { '0001|NETO': 'Ajuste de la auxiliar' })
+  let avisos = 0
+  reabierto.suscribir(() => avisos++)
+  reabierto.reiniciar()
+  assert.equal(avisos, 1)
+  assert.deepEqual(await reabierto.explicacionesComparador(c, fx.periodo), {})
+})

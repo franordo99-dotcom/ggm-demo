@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react'
-import { Ban, Check, ChevronRight, RotateCcw, Sparkles } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { Ban, Check, ChevronRight, PartyPopper, RotateCcw, Sparkles } from 'lucide-react'
 import logo from './assets/logo-estudio360-mark.png'
-import { RUTAS, buscarRuta, estaLista, estaParcial, type RutaDemo } from './rutas'
+import { RUTAS, buscarRuta, estaLista, type RutaDemo } from './rutas'
 import { hrefDe, useRuta } from './router'
 import { guardar, leer } from './datos/persistencia'
 import { repo } from './datos/store'
+import { useEstadoRecorrido } from './datos/useRecorrido'
+import { evaluarRecorrido, PASOS_RECORRIDO } from '../packages/nucleo/src/recorrido'
 import { Datos } from './pantallas/Datos'
 import { Holistor } from './pantallas/Holistor'
 import { Plantilla } from './pantallas/Plantilla'
@@ -129,43 +131,101 @@ export function App() {
       </div>
 
       <footer className="mx-auto max-w-7xl px-4 pb-8 text-[11px] text-slate-500 sm:px-6 lg:px-8">
-        Boceto D8 · comparador real vs. auxiliar vs. emitido · todo corre en este navegador, sin servicios externos.
+        Boceto D9 · recorrido guiado de punta a punta · todo corre en este navegador, sin servicios externos.
       </footer>
     </div>
   )
 }
 
 function Inicio({ visitadas }: { visitadas: string[] }) {
-  const pasos = RUTAS.filter((r) => r.ruta !== '/')
+  const estado = useEstadoRecorrido()
+  const rec = useMemo(() => evaluarRecorrido(estado, visitadas), [estado, visitadas])
+  const rutasDelRecorrido = new Set(PASOS_RECORRIDO.map((p) => p.ruta))
+  const otras = RUTAS.filter((r) => r.ruta !== '/' && !rutasDelRecorrido.has(r.ruta))
+  const pct = Math.round((rec.hechos / rec.obligatorios) * 100)
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-pantalla="/" data-recorrido={rec.completo ? 'completo' : 'en-curso'}>
       <div>
         <h1 className="text-xl font-semibold text-slate-900">Casa GGM</h1>
-        <p className="text-sm text-slate-500">Empresa de referencia sintética · recorrido completo de punta a punta.</p>
+        <p className="text-sm text-slate-500">Empresa de referencia sintética · recorrido de punta a punta: de la plantilla al comparador.</p>
       </div>
+
       <Card>
         <CardHeader>
-          <CardTitle>Recorrido guiado</CardTitle>
-          <CardDescription>Cada paso es una pantalla. Las que dicen "Listo" ya se pueden usar; el resto se va llenando etapa por etapa.</CardDescription>
+          <CardTitle className="flex flex-wrap items-center gap-2">
+            Recorrido guiado
+            <Badge variant={rec.completo ? 'verde' : 'ambar'}>{rec.hechos} de {rec.obligatorios} pasos</Badge>
+          </CardTitle>
+          <CardDescription>
+            Cada paso se marca solo cuando hacés lo que pide en la pantalla (no alcanza con mirarla). "Reiniciar demo" vuelve al principio.
+          </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
+          <div className="h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Avance del recorrido">
+            <div className="h-full bg-amber-500 transition-all" style={{ width: `${pct}%` }} />
+          </div>
+
+          {rec.siguiente ? (
+            <div className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3" data-testid="siguiente-paso">
+              <div className="min-w-0 flex-1">
+                <p className="text-[10px] font-semibold tracking-wider text-amber-800 uppercase">Siguiente paso</p>
+                <p className="text-sm font-medium text-slate-900">{rec.siguiente.titulo}</p>
+                <p className="text-xs text-slate-600">{rec.siguiente.hacer}</p>
+              </div>
+              <a href={hrefDe(rec.siguiente.ruta)} className="inline-flex items-center gap-1 rounded-lg bg-amber-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-amber-600">
+                Ir a {rec.siguiente.titulo} <ChevronRight className="size-4" />
+              </a>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800" data-testid="recorrido-completo">
+              <PartyPopper className="size-4" aria-hidden /> Recorriste todo: cargaste, calculaste, emitiste, controlaste y comparaste. Podés reiniciar la demo y repetirlo.
+            </div>
+          )}
+
           <ol className="divide-y divide-slate-100">
-            {pasos.map((r, i) => (
-              <li key={r.ruta}>
-                <a href={hrefDe(r.ruta)} className="group flex items-center gap-3 py-2.5">
-                  <span className="flex size-7 shrink-0 items-center justify-center rounded-full border-2 border-slate-200 bg-slate-50 text-xs font-bold text-slate-400">
-                    {visitadas.includes(r.ruta) ? <Check className="size-3.5 text-amber-600" /> : i + 1}
+            {rec.pasos.map((p, i) => (
+              <li key={p.id} data-paso={p.id} data-estado={p.estado}>
+                <a href={hrefDe(p.ruta)} className="group flex items-start gap-3 py-2.5">
+                  <span className={cn(
+                    'mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full border-2 text-xs font-bold',
+                    p.estado === 'hecho' ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : p.esSiguiente ? 'border-amber-500 bg-amber-500 text-white' : 'border-slate-200 bg-slate-50 text-slate-400',
+                  )}>
+                    {p.estado === 'hecho' ? <Check className="size-3.5" /> : i + 1}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-medium text-slate-800">{r.titulo}</span>
-                    <span className="block truncate text-xs text-slate-500">{r.descripcion}</span>
+                    <span className="block text-sm font-medium text-slate-800">{p.titulo}</span>
+                    <span className="block text-xs text-slate-500">{p.hacer}</span>
+                    <span className="block text-[11px] text-slate-400">Se marca cuando: {p.criterio.charAt(0).toLowerCase() + p.criterio.slice(1)}</span>
                   </span>
-                  {estaLista(r) ? <Badge variant="verde">Listo</Badge> : estaParcial(r) ? <Badge variant="ambar">Parcial · completa en {r.etapa}</Badge> : <Badge variant="ambar">Llega en {r.etapa}</Badge>}
-                  <ChevronRight className="size-4 text-slate-300 group-hover:text-slate-500" />
+                  {p.estado === 'hecho' ? <Badge variant="verde">Hecho</Badge> : p.esSiguiente ? <Badge variant="ambar">Siguiente</Badge> : p.estado === 'opcional' ? <Badge variant="outline">Opcional</Badge> : <Badge variant="outline">Pendiente</Badge>}
+                  <ChevronRight className="mt-1 size-4 text-slate-300 group-hover:text-slate-500" />
                 </a>
               </li>
             ))}
           </ol>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Otras pantallas</CardTitle>
+          <CardDescription>Consulta y configuración: no son parte del camino principal pero se pueden abrir cuando quieras.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ul className="divide-y divide-slate-100">
+            {otras.map((r) => (
+              <li key={r.ruta}>
+                <a href={hrefDe(r.ruta)} className="group flex items-center gap-3 py-2">
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-medium text-slate-800">{r.titulo}</span>
+                    <span className="block truncate text-xs text-slate-500">{r.descripcion}</span>
+                  </span>
+                  {estaLista(r) ? <Badge variant="verde">Listo</Badge> : <Badge variant="ambar">Llega en {r.etapa}</Badge>}
+                  <ChevronRight className="size-4 text-slate-300 group-hover:text-slate-500" />
+                </a>
+              </li>
+            ))}
+          </ul>
         </CardContent>
       </Card>
     </div>

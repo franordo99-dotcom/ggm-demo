@@ -125,7 +125,7 @@ export function buscarRuta(ruta: string): RutaDemo | undefined {
 }
 
 /** Última etapa entregada: las pantallas de etapas posteriores son vacías. */
-export const ETAPA_ACTUAL = 8
+export const ETAPA_ACTUAL = 9
 
 export function estaLista(r: RutaDemo): boolean {
   return Number(r.etapa.slice(1)) <= ETAPA_ACTUAL
