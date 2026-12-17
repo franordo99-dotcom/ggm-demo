@@ -104,3 +104,32 @@ test('mismos bytes, misma propuesta (determinista)', () => {
   const b = proponerEsquemaDesdeXlsx(xlsxObservadoEstiloHolistor(), { base: HOLISTOR_WEB_XLSX_V1 })
   assert.deepEqual(a, b)
 })
+
+test('formatos de número: "0" = 0 decimales, "#,##0.000" = 3; sin formato y enteros → 2 por defecto', () => {
+  const bytes = escribirXlsx([{ nombre: 'H', celdas: [
+    [s('Legajo'), s('Conc'), s('Cantidad'), s('Importe'), s('Porcen')],
+    [n(1, '00000000'), n(2000, '000000'), n(3, '0'), n(1234.5, '#,##0.000'), n(10)],
+  ] }])
+  const r = proponerEsquemaDesdeXlsx(bytes)
+  assert.ok(r.ok)
+  const c = (r.esquema.definicion as DefXlsx).columnas
+  assert.equal(c.find((x) => x.campo === 'cantidad')!.decimales, 0)
+  assert.equal(c.find((x) => x.campo === 'importe')!.decimales, 3)
+  assert.equal(c.find((x) => x.campo === 'porcentaje')!.decimales, 2)
+  assert.deepEqual(c.slice(0, 2).map((x) => [x.celda, x.largo, x.relleno]), [['numero', 8, '0'], ['numero', 6, '0']])
+})
+
+test('avisos: legajo numérico sin formato de ceros y textos de distinto largo se proponen sin largo', () => {
+  const bytes = escribirXlsx([{ nombre: 'H', celdas: [
+    [s('Legajo'), s('Conc'), s('Importe')],
+    [n(1), s('2000'), n(5, '0.00')],
+    [n(22), s('002100'), n(6, '0.00')],
+  ] }])
+  const r = proponerEsquemaDesdeXlsx(bytes)
+  assert.ok(r.ok)
+  const c = (r.esquema.definicion as DefXlsx).columnas
+  assert.equal(c[0].largo, undefined)
+  assert.equal(c[1].largo, undefined)
+  assert.ok(r.avisos.some((a) => /Legajo/.test(a) && /sin largo/.test(a)))
+  assert.ok(r.avisos.some((a) => /Conc/.test(a) && /distinto largo/.test(a)))
+})

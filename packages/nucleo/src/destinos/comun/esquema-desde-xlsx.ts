@@ -54,7 +54,11 @@ function buscarEncabezados(h: HojaLeida): Encabezados | null {
   return null
 }
 
-const decimalesDeFormato = (z: string | null) => (z ? /\.(0+)/.exec(z)?.[1].length : undefined)
+const decimalesDeFormato = (z: string | null): number | undefined => {
+  if (!z) return undefined
+  const m = /^[#,]*0+(?:\.(0+))?$/.exec(z)
+  return m ? (m[1]?.length ?? 0) : undefined
+}
 const decimalesDeTexto = (t: string) => /[.,](\d+)\s*$/.exec(t.trim())?.[1].length ?? 0
 const decimalesDeNumero = (v: number) => (String(v).split('.')[1] ?? '').length
 
@@ -65,9 +69,11 @@ function columnaDeValor(campo: CampoDestino, encabezado: string, datos: Array<Ce
   if (hayTexto && hayNumero) avisos.push(`La columna "${encabezado}" mezcla texto y números: se propone texto.`)
   if (llenas.length === 0) avisos.push(`La columna "${encabezado}" no tiene datos de muestra: se propone número con 2 decimales.`)
   const celda: DefXlsxColumna['celda'] = hayTexto ? 'texto' : 'numero'
-  const vistos = llenas.map((c) => (c.tipo === 's' ? decimalesDeTexto(String(c.valor)) : decimalesDeFormato(c.formato) ?? decimalesDeNumero(c.valor as number)))
+  // El formato de la celda manda; sin formato, los decimales vistos, y si son enteros, el 2 de Holistor.
+  const o = (x: number) => (x > 0 ? x : 2)
+  const vistos = llenas.map((c) => (c.tipo === 's' ? o(decimalesDeTexto(String(c.valor))) : decimalesDeFormato(c.formato) ?? o(decimalesDeNumero(c.valor as number))))
   const dec = Math.min(MAX_DECIMALES, Math.max(0, ...vistos))
-  return { campo, encabezado, celda, decimales: dec > 0 || llenas.length === 0 ? (llenas.length === 0 ? 2 : dec) : 2 }
+  return { campo, encabezado, celda, decimales: llenas.length === 0 ? 2 : dec }
 }
 
 function columnaDeCodigo(campo: 'legajo' | 'concepto', encabezado: string, datos: Array<CeldaLeida | null>, avisos: string[]): DefXlsxColumna {

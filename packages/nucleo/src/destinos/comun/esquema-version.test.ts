@@ -83,3 +83,12 @@ test('diffEsquemas describe orden, encabezado y tipo de celda', () => {
   assert.ok(cambios.some((c) => /porcentaje.*texto/i.test(c)))
   assert.deepEqual(diffEsquemas(a, a), [])
 })
+
+test('moverCampoAnchoFijo parte del orden por posición aunque el arreglo esté desordenado', () => {
+  const def = structuredClone(HOLISTOR_WEB_TXT40_V1.definicion) as DefAnchoFijo
+  def.campos.reverse() // mismo contenido, arreglo al revés
+  const m = moverCampoAnchoFijo(def, 0, 1) // legajo (posición 1) pasa después de concepto
+  assert.deepEqual(m.campos.map((c) => [c.campo, c.desde, c.hasta]), [
+    ['concepto', 1, 6], ['legajo', 7, 14], ['cantidad', 15, 24], ['porcentaje', 25, 30], ['importe', 31, 40],
+  ])
+})

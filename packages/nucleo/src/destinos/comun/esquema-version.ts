@@ -76,7 +76,9 @@ export function moverColumnaXlsx(def: DefXlsx, i: number, delta: number): DefXls
 
 /** Mueve el campo `i` y vuelve a ubicar todos los campos uno a continuación del otro, con sus mismos largos. */
 export function moverCampoAnchoFijo(def: DefAnchoFijo, i: number, delta: number): DefAnchoFijo {
-  const campos = mover(copiar(def.campos), i, delta)
+  // Se parte del orden por posición, que es el que se ve en pantalla aunque el arreglo haya quedado desordenado.
+  const porPosicion = copiar(def.campos).sort((a, b) => a.desde - b.desde)
+  const campos = mover(porPosicion, i, delta)
   const inicio = Math.min(...def.campos.map((c) => c.desde))
   let pos = Number.isFinite(inicio) ? inicio : 1
   for (const c of campos) {

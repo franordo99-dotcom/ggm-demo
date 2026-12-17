@@ -13,3 +13,6 @@ Pantalla: `/configuracion` → pestaña **Esquemas**. Núcleo: `destinos/comun/`
 ## Deuda declarada
 - `esquema-desde-xlsx` lee con `leerXlsxAcotado` (xlsx 0.18.5, ver `CARGA_Y_ALTAS.md`); datos sintéticos únicamente.
 - Una emisión ya hecha con la v1 no se invalida al crear la v2: queda registrada con su versión. Reemitir con otra versión usa las políticas de reproceso de D6.
+- El editor solo reordena y edita atributos: agregar o quitar una columna va por «proponer desde xlsx» (o por el núcleo).
+- La versión más nueva es la que Emisión y Holistor seleccionan por defecto (a propósito); se puede elegir otra en el selector.
+- La pantalla no tiene test de UI (como las anteriores): se cubre por el núcleo, `src/datos/esquemas.test.ts` y un smoke manual en navegador.
